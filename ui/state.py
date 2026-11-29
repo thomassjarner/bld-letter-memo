@@ -396,14 +396,16 @@ class AppState:
     def has_outdated_pair_ratings(self) -> bool:
         return any(self.pair_rating_needs_update(pair) for pair in self.data.pair_ratings)
 
-    # ---- UFR corner case library ----------------------------------------
+    # ---- 3-style case library ----------------------------------------
 
     def save_case_algorithm(self, key, name, source, algorithm_id=None):
         from uuid import uuid4
         from core.algorithms import parse_algorithm
-        from core.corner_cases import corner_cases, identify_case
-        if key not in corner_cases() or identify_case(parse_algorithm(source)) != key:
-            raise ValueError(message('This algorithm solves a different case. Check target order and UFR buffer.'))
+        from core import three_style
+        kind = three_style.family_name(key)
+        family = three_style.family(kind)
+        if key not in three_style.cases(kind) or family.identify_case(parse_algorithm(source)) != key:
+            raise ValueError(message('Check the target order and the {0} buffer.', family.BUFFER))
         current = self.data.corner_case_library.get(key)
         existing = next((a for a in current.algorithms if a.id == algorithm_id), None) if current else None
         if algorithm_id and existing is None:
@@ -420,22 +422,22 @@ class AppState:
         return algorithm.id
 
     def update_corner_case(self, key, *, status=None, notes=None, favorite=None, preferred=None):
-        from core.corner_cases import corner_cases
-        if key not in corner_cases():
-            raise ValueError(message('Unknown UFR corner case.'))
+        from core import three_style
+        kind = three_style.family_name(key)
+        if key not in three_style.cases(kind):
+            raise ValueError(message('Unknown 3-style case.'))
         if status is not None and status not in (message('new'), message('learning'), message('learned')):
             raise ValueError(message('Choose New, Learning or Learned.'))
         current = self.data.corner_case_library.get(key)
         if preferred:
             from core.algorithms import parse_algorithm
             from core.corner_algorithms import builtin_algorithms
-            from core.corner_cases import identify_case
             algorithm = next((a for a in current.algorithms if a.id == preferred), None) if current else None
             if algorithm is None:
                 algorithm = next((a for a in builtin_algorithms(key) if a.id == preferred), None)
             if algorithm is None:
                 raise ValueError(message('Choose an existing algorithm.'))
-            if identify_case(parse_algorithm(algorithm.alg)) != key:
+            if three_style.family(kind).identify_case(parse_algorithm(algorithm.alg)) != key:
                 raise ValueError(message('This algorithm solves another case. Correct it before making it preferred.'))
         record = self.data.corner_case_library.setdefault(key, CornerCaseRecord())
         for name, value in (('status', status), ('notes', notes), ('favorite', favorite), ('preferred_algorithm', preferred)):

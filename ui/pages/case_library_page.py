@@ -1,4 +1,4 @@
-"""Method Library overview, UFR cases, explorer and commutator lesson."""
+"""Method Library overview, UFR and UF cases, explorer and commutator lesson."""
 from core.messages import Message, message, compose, join_text, error_message
 from ui.language import present, tr
 import random
@@ -9,13 +9,16 @@ from core.algorithms import inverse_state, normalized_state, parse_algorithm, si
 from core.algorithm_analysis import analyze_algorithm
 from core.corner_algorithms import (QUALITY_NOTICE, builtin_algorithms, display_builtin_algorithms,
                                     catalog_metadata, case_source_url)
-from core.corner_cases import BASE_ALG, BUFFER, SUBSETS, TARGETS, case_letters, corner_cases, identify_case
+from core import three_style
+from core.corner_cases import BASE_ALG, corner_cases, identify_case
+from core.three_style import case_letters
 from data.models import CornerCaseRecord
 from ui.components.algorithm_cube import AlgorithmCube
 from ui.components.algorithm_converter import AlgorithmConverter
 from ui.components.corner_walkthrough import CornerWalkthrough
-from ui.components.corner_trainer import CornerTrainer
-from ui.design import activity_card, panel
+from ui.components.corner_trainer import CornerTrainer, EdgeTrainer
+from ui.design import panel
+from ui.feature_icons import feature_icon
 from ui.theme_colors import ThemeAwarePage, apply_palette
 
 
@@ -26,6 +29,10 @@ def field(**kwargs):
 
 
 def dropdown(**kwargs):
+    # The Material dropdown paints a 48px field even when a smaller wrapper
+    # is requested. Reserve the actual box so labels do not overlap.
+    if 'height' in kwargs:
+        kwargs['height'] = max(48, kwargs['height'])
     return ft.Dropdown(color=ft.Colors.ON_SURFACE, text_size=12,
         content_padding=ft.Padding.symmetric(horizontal=10, vertical=6),
         label_style=ft.TextStyle(size=11, color=ft.Colors.ON_SURFACE_VARIANT), **kwargs)
@@ -41,6 +48,9 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self.expand = True
         self.spacing = 8
         self.mode = 'overview'
+        self.kind = 'corners'
+        self._destinations = {}
+        self._trainers = {}
         self._cases = None
         self.selected_case = None
         self.selected_algorithm = ''
@@ -66,14 +76,13 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self.search = field(hint_text=message('Search letters or stickers'), height=36, text_size=12, dense=True,
                             on_change=lambda e: self._filter_changed())
         self.subset = dropdown(label=message('Subset · target layers'), value='all', height=38, dense=True,
-            options=[ft.DropdownOption('all', tr('All cases · 378'))] +
-                    [ft.DropdownOption(s, tr('{0} · {1} cases', s, 54 if s == 'U/U' else 108)) for s in SUBSETS],
+            options=[],
             on_select=lambda e: self._filter_changed())
         self.first_target = dropdown(label=message('First target sticker'), value='all', height=38, dense=True,
-            options=[ft.DropdownOption('all', tr('Any first target'))] + [ft.DropdownOption(s) for s in TARGETS],
+            options=[ft.DropdownOption('all', tr('Any first target'))],
             on_select=lambda e: self._filter_changed())
         self.second_target = dropdown(label=message('Second target (optional)'), value='all', height=38, dense=True,
-            options=[ft.DropdownOption('all', tr('Any second target'))] + [ft.DropdownOption(s) for s in TARGETS],
+            options=[ft.DropdownOption('all', tr('Any second target'))],
             on_select=lambda e: self._filter_changed())
         self.status_filter = dropdown(label=message('Filter by status'), value='all', height=38, dense=True,
             options=[ft.DropdownOption('all', tr('Any status'))] +
@@ -144,8 +153,10 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
     def cases(self):
         # Opening Home or the overview need not generate the algorithm catalog.
         if self._cases is None:
-            self._cases = corner_cases()
-            self.selected_case = next(iter(self._cases))
+            self._cases = three_style.cases(self.kind)
+            if self.selected_case not in self._cases:
+                self.selected_case = 'UB:UL' if self.kind == 'edges' else next(iter(self._cases))
+                self.selected_algorithm = self.record(self.selected_case).preferred_algorithm
         return self._cases
 
     def _make_header(self):
@@ -154,8 +165,8 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self.header_top = ft.Container()
         self.section_buttons = {
             key: ft.TextButton(present(label), height=36, on_click=lambda e, m=key: self._set_mode(m))
-            for key, label in (('overview', message('Overview')), ('library', message('3-style corner cases')),
-                               ('trainer', message('Corner trainer')), ('explorer', message('Playground')),
+            for key, label in (('overview', message('Overview')), ('library', message('Case library')),
+                               ('trainer', message('Trainer')), ('explorer', message('Playground')),
                                ('walkthrough', message('Scramble walkthrough')), ('lesson', message('Commutator Lesson')))
         }
         self.section_nav = ft.Row(list(self.section_buttons.values()), spacing=2, height=36,
@@ -163,42 +174,64 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self.section_menu = dropdown(label=message('Workspace'), value=self.mode, height=38, dense=True,
             options=[ft.DropdownOption(key, present(button.content)) for key, button in self.section_buttons.items()],
             on_select=lambda e: self._set_mode(e.control.value))
+        self.piece_picker = ft.SegmentedButton(
+            segments=[ft.Segment(value='corners', label=tr('Corners')), ft.Segment(value='edges', label=tr('Edges'))],
+            selected=[self.kind], show_selected_icon=False, height=36,
+            style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=8), text_style=ft.TextStyle(size=12)),
+            on_change=lambda e: self._set_mode(self.mode, e.control.selected[0]))
         self.header = ft.Column(spacing=4)
         self.controls = [self.header, self.body]
 
     def _render_overview(self):
-        cards = [
-            activity_card(message('3-style corner cases'),
-                message('Choose two target stickers, compare algorithms, and track progress. 378 cases with UFR as the buffer.'),
-                ft.Icons.GRID_VIEW, message('Open corner cases'), lambda e: self._set_mode('library'), message('CASE LIBRARY'), feature='cases'),
-            activity_card(message('3-style corner trainer'),
-                message('Filter your cases, recall each algorithm once, and review what you remembered or missed.'),
-                ft.Icons.PSYCHOLOGY, message('Open corner trainer'), lambda e: self._set_mode('trainer'), message('RECALL TRAINING'), feature='trainer'),
-            activity_card(message('Algorithm Playground'),
-                message('Paste moves or a commutator, inspect its effect, and save your own algorithm.'),
-                ft.Icons.VIEW_IN_AR_OUTLINED, message('Open Playground'), lambda e: self._set_mode('explorer'), message('FREE EXPLORATION'), feature='playground'),
-            activity_card(message('Scramble walkthrough'),
-                message('Watch the corner target pairs from a scramble using your scheme and cycle breaks.'),
-                ft.Icons.PLAY_CIRCLE_OUTLINE, message('Open walkthrough'), lambda e: self._set_mode('walkthrough'), message('FROM A SCRAMBLE'), feature='walkthrough'),
-        ]
-        for card in cards:
-            card.col = {'xs': 12, 'md': 6, 'xl': 3}
-        records = list(self.state.data.corner_case_library.values())
+        # Leave both catalogs on disk until someone actually opens a case or trainer.
+        def group(kind, title, subtitle, total, browse, recall, icon):
+            records = [row for key, row in self.state.data.corner_case_library.items()
+                       if three_style.family_name(key) == kind]
+            learned = sum(row.status == 'learned' for row in records)
+            metadata = [ft.Text(tr('{0} / {1} learned', learned, total), size=12, color=ft.Colors.ON_SURFACE_VARIANT)]
+            favorites = sum(row.favorite for row in records)
+            if favorites:
+                metadata.append(ft.Text(tr('{0} favorites', favorites), size=12, color=ft.Colors.ON_SURFACE_VARIANT))
+            return panel(ft.Column([
+                ft.Row([feature_icon(icon, size=32), ft.Column([
+                    ft.Text(present(title), size=19, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
+                    ft.Text(present(subtitle), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                ], spacing=2, tight=True, expand=True)], spacing=10),
+                ft.Row(metadata, wrap=True, spacing=12, run_spacing=2),
+                ft.Divider(height=1, color=ft.Colors.OUTLINE_VARIANT),
+                ft.Row([
+                    ft.TextButton(present(browse), icon=ft.Icons.GRID_VIEW,
+                        style=ft.ButtonStyle(bgcolor=ft.Colors.PRIMARY_CONTAINER, color=ft.Colors.ON_PRIMARY_CONTAINER),
+                        on_click=lambda e: self._set_mode('library', kind)),
+                    ft.TextButton(present(recall), icon=ft.Icons.PSYCHOLOGY_OUTLINED,
+                        on_click=lambda e: self._set_mode('trainer', kind)),
+                ], wrap=True, spacing=6, run_spacing=4),
+            ], spacing=12, tight=True), padding=16, col={'xs': 12, 'md': 6}, key='method_group_' + kind)
+
         self.overview_controls = [
-            ft.Column([
-                ft.Text(tr('Choose a workspace.'), size=18, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
-                ft.Text(tr('Study a corner case, or test an algorithm of your own. Your selected letter scheme supplies the sticker labels.'),
-                        size=13, color=ft.Colors.ON_SURFACE_VARIANT),
-            ], spacing=6),
-            ft.ResponsiveRow(cards, spacing=12, run_spacing=12),
-            ft.Row([
-                ft.Text(tr('{0} / 378 learned', sum((r.status == 'learned' for r in records))), size=12, color=ft.Colors.PRIMARY),
-                ft.Text(tr("{0} learning", sum(r.status == "learning" for r in records)), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Text(tr('{0} favorites', sum(r.favorite for r in records)), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Text(tr('{0} saved algorithms', sum((len(r.algorithms) for r in records))), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-            ], spacing=20, wrap=True),
-            ft.Text(present(QUALITY_NOTICE), size=11, color=ft.Colors.ON_SURFACE_VARIANT),
+            ft.Text(tr('Choose a workspace.'), size=18, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
+            ft.ResponsiveRow([
+                group('corners', message('3-style corner cases'), message('UFR buffer · upper and lower layers'), 378,
+                      message('Open corner cases'), message('Open corner trainer'), 'cases'),
+                group('edges', message('3-style edge cases'), message('UF buffer · upper, middle and lower layers'), 440,
+                      message('Open edge cases'), message('Open edge trainer'), 'edge_cases'),
+            ], spacing=12, run_spacing=10),
+            ft.Text(tr('Explore and learn'), size=16, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
         ]
+        tools = [
+            ('explorer', 'playground', message('Algorithm Playground'), message('Inspect corner and edge cycles in any algorithm.'), message('Open Playground')),
+            ('walkthrough', 'walkthrough', message('Scramble walkthrough'), message('Follow your corner algorithms on the interactive cube.'), message('Open walkthrough')),
+            ('lesson', 'lesson', message('Commutator Lesson'), message('Play a commutator one part at a time.'), message('Open lesson')),
+        ]
+        self.overview_controls.append(ft.ResponsiveRow([
+            panel(ft.Column([
+                ft.Row([feature_icon(icon, size=20), ft.Text(present(title), size=14, weight=ft.FontWeight.W_600,
+                    expand=True, color=ft.Colors.ON_SURFACE)], spacing=8),
+                ft.Text(present(detail), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.TextButton(present(action), on_click=lambda e, m=mode: self._set_mode(m)),
+            ], spacing=6, tight=True), padding=12, col={'xs': 12, 'sm': 6, 'lg': 4})
+            for mode, icon, title, detail, action in tools], spacing=10, run_spacing=8))
+        self.overview_controls.append(ft.Text(present(QUALITY_NOTICE), size=11, color=ft.Colors.ON_SURFACE_VARIANT))
         self._layout()
 
     def _page(self):
@@ -246,14 +279,21 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         return matches
 
     def _update_target_options(self):
-        stickers = self.scheme.corners.stickers if self.scheme else {}
-        letters = tuple(stickers.get(s, '') for s in TARGETS)
+        family = three_style.family(self.kind)
+        self.subset.tooltip = tr('U = upper layer · E = middle layer · D = lower layer') if self.kind == 'edges' else None
+        targets = family.TARGETS
+        stickers = getattr(self.scheme, self.kind).stickers if self.scheme else {}
+        letters = tuple(stickers.get(s, '') for s in targets)
         if letters == self._target_options_key: return
         self._target_options_key = letters
+        from collections import Counter
+        counts = Counter(c.subset for c in self.cases.values())
+        self.subset.options = [ft.DropdownOption('all', tr('All cases · {0}', len(self.cases)))] + [
+            ft.DropdownOption(name, tr('{0} · {1} cases', name, counts[name])) for name in family.SUBSETS]
         for picker, title in ((self.first_target, message('Any first target')), (self.second_target, message('Any second target'))):
             picker.options = [ft.DropdownOption('all', present(title))] + [
                 ft.DropdownOption(s, present(compose('{0} · {1}', letter, s) if letter and letter != 'BUFFER' else s))
-                for s, letter in zip(TARGETS, letters)]
+                for s, letter in zip(targets, letters)]
 
     def _reset_filter_values(self):
         self.search.value = ''
@@ -286,7 +326,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         learned = sum(r.status == 'learned' for key, r in self.state.data.corner_case_library.items() if key in self.cases)
         self.clear_filters.visible = bool(self.search.value or self.favorites.value or any(
             f.value != 'all' for f in (self.subset, self.first_target, self.second_target, self.status_filter)))
-        self.list_meta.tooltip = tr('{0} matching · {1} / 378 learned', len(matches), learned)
+        self.list_meta.tooltip = tr('{0} matching · {1} / {2} learned', len(matches), learned, len(self.cases))
         self.list_meta.value = present(message('{0} matching', len(matches)) if self.clear_filters.visible else self.list_meta.tooltip)
         if self.browser_title is not None:
             self.browser_title.value = tr('Browse cases · {0} matching', self.match_count)
@@ -371,7 +411,8 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self.viewer.dark_mode = self.state.data.dark_mode
         self.viewer.play_button.disabled = False
         if key != self._loaded_key:
-            self.viewer.load(parse_algorithm(source), initial=initial, scheme=self.scheme, targets=targets)
+            buffer = three_style.for_case(':'.join(targets)).BUFFER if targets else 'UFR'
+            self.viewer.load(parse_algorithm(source), initial=initial, scheme=self.scheme, targets=targets, buffer=buffer)
             self._loaded_key = key
         else:
             self.viewer._redraw(update=False)
@@ -392,7 +433,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         if self._loaded_key != (preview_source, case.id):
             initial = inverse_state(normalized_state(parse_algorithm(case.starter)))
             try:
-                if identify_case(parse_algorithm(preview_source)) != case.id:
+                if three_style.for_case(case.id).identify_case(parse_algorithm(preview_source)) != case.id:
                     raise ValueError(message('Saved algorithm solves another case. Edit it before using it.'))
                 self._load_viewer(preview_source, initial, (case.first, case.second), case.id)
             except ValueError as ex:
@@ -441,13 +482,13 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         provenance = message('Your saved algorithm') if personal else (
             message('BLDDB · {0} source sheets', selected_builtin.source_count)
             + (message(' · spelling {0}/{1}', selected_builtin.variant, selected_builtin.variant_count) if selected_builtin.variant_count > 1 else '')
-            + compose(' · {0}', catalog_metadata()['snapshot_date']))
+            + compose(' · {0}', catalog_metadata(self.kind)['snapshot_date']))
         source_tooltip = provenance if personal else provenance + '\n' + join_text(', ', selected_builtin.sources)
         def small_icon(icon, tooltip, callback, disabled=False):
             return ft.IconButton(icon, tooltip=present(tooltip), on_click=callback,
                 icon_size=18, width=32, height=32, padding=4, disabled=disabled)
         back = small_icon(ft.Icons.ARROW_BACK,
-            message('Return to corner trainer') if self._trainer_return else message('Return to scramble walkthrough'),
+            (message('Return to edge trainer') if self.kind == 'edges' else message('Return to corner trainer')) if self._trainer_return else message('Return to scramble walkthrough'),
             lambda e: self._set_mode('trainer' if self._trainer_return else 'walkthrough'))
         back.visible = self._walkthrough_return or self._trainer_return
         self.case_toolbar = ft.Row([
@@ -455,7 +496,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             ft.Column([
                 ft.Text(present(self._label(case)), size=20, weight=ft.FontWeight.W_600, max_lines=1,
                         overflow=ft.TextOverflow.ELLIPSIS, color=ft.Colors.ON_SURFACE),
-                ft.Text(present(f'UFR · {case.first} → {case.second} · {case.subset}'), size=11,
+                ft.Text(present(f'{three_style.family(self.kind).BUFFER} · {case.first} → {case.second} · {case.subset}'), size=11,
                         max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, color=ft.Colors.ON_SURFACE_VARIANT),
             ], spacing=0, expand=True,
                 tooltip=present(message('Unassigned target letters use sticker IDs.') if missing else None)),
@@ -546,12 +587,13 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             algorithm = self.case_converter.algorithm
             if algorithm is None:
                 raise ValueError(self.algorithm_field.error_text or self.case_converter.commutator.error_text or message('Enter an algorithm to preview it.'))
-            if identify_case(algorithm) != case.id:
+            if three_style.for_case(case.id).identify_case(algorithm) != case.id:
                 raise ValueError(message('This alg solves a different target order/case.'))
             self._load_viewer(algorithm.source, inverse_state(normalized_state(parse_algorithm(case.starter))),
                               (case.first, case.second), case.id)
             self.error.value = ''
-            self.notice.value = tr('Verified · {0} moves · edges restored.', len(self.viewer.algorithm.moves))
+            self.notice.value = (tr('Verified · {0} moves · corners restored.', len(self.viewer.algorithm.moves)) if self.kind == 'edges'
+                                 else tr('Verified · {0} moves · edges restored.', len(self.viewer.algorithm.moves)))
         except ValueError as ex:
             self.viewer.stop(update=False)
             self.error.value, self.notice.value = present(error_message(ex)), ''
@@ -634,7 +676,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         else:
             if source != self._playground_analysis_source or self._loaded_key != (source, 'playground'):
                 self._analysis = analyze_algorithm(converter.algorithm)
-                self._identified = self._analysis.ufr_case
+                self._identified = self._analysis.ufr_case or self._analysis.uf_case
                 targets = tuple(self._identified.split(':')) if self._identified else ()
                 self._load_viewer(source, None, targets, 'playground')
                 self._playground_analysis_source = source
@@ -685,12 +727,13 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             return
         if not self._identified:
             self.matched_case.content.controls = [
-                ft.Text(tr('No matching UFR corner case'), size=13, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
+                ft.Text(tr('No matching UFR corner or UF edge case'), size=13, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
                 ft.Text(tr('You can still inspect and save this algorithm in the Playground.'),
                         size=12, color=ft.Colors.ON_SURFACE_VARIANT),
             ]
             return
-        case = self.cases[self._identified]
+        kind = three_style.family_name(self._identified)
+        case = three_style.cases(kind)[self._identified]
         record = self.record(case.id)
         personal = next((a for a in record.algorithms if a.id == record.preferred_algorithm), None)
         builtins = builtin_algorithms(case.id)
@@ -698,7 +741,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         algorithm_text = ft.Text(present(selected.alg), size=12, selectable=True, font_family='monospace', color=ft.Colors.ON_SURFACE)
         controls = [
             ft.Text(tr('Solves case · {0}', self._label(case)), size=15, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY),
-            ft.Text(tr('UFR buffer · {0} → {1} · {2}', self._sticker_label(case.first), self._sticker_label(case.second), case.subset),
+            ft.Text(tr('{0} buffer · {1} → {2} · {3}', three_style.family(kind).BUFFER, self._sticker_label(case.first), self._sticker_label(case.second), case.subset),
                     size=12, color=ft.Colors.ON_SURFACE_VARIANT),
             ft.Text(present(message('Current case algorithm · ') + selected.name), size=12, weight=ft.FontWeight.W_600,
                     color=ft.Colors.ON_SURFACE),
@@ -706,7 +749,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         ]
         try:
             algorithm = parse_algorithm(selected.alg)
-            if identify_case(algorithm) != case.id:
+            if three_style.for_case(case.id).identify_case(algorithm) != case.id:
                 raise ValueError(message('The saved algorithm does not solve this case.'))
             moves = simplified_algorithm(algorithm).expanded
             if '[' not in selected.alg:
@@ -815,6 +858,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self._open_library_case(self._identified)
 
     def _open_library_case(self, key, algorithm_id=None):
+        self._use_kind(three_style.family_name(key))
         if self.walkthrough is not None: self.walkthrough.set_active(False)
         self.playground_converter.cancel_pending()
         matches = self.filtered_cases()
@@ -841,7 +885,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
     def _render_lesson(self):
         alg = parse_algorithm(BASE_ALG)
         key = identify_case(alg)
-        case = self.cases[key]
+        case = corner_cases()[key]
         self.viewer.set_sequence_visible(True)
         self._load_viewer(BASE_ALG, inverse_state(normalized_state(alg)), (case.first, case.second), 'lesson')
         self.detail_controls = [
@@ -870,10 +914,30 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self.viewer.play_to(stage.end)
 
     def _lesson_case(self, key):
-        self.mode = 'library'
-        self.select_case(key)
+        self._open_library_case(key)
 
-    def _set_mode(self, mode):
+    def _use_kind(self, kind):
+        if kind == self.kind: return
+        three_style.family(kind)  # Validate before changing navigation state.
+        if self.trainer is not None:
+            self.trainer.set_active(False)
+        fields = (self.search, self.subset, self.first_target, self.second_target, self.status_filter, self.favorites)
+        self._destinations[self.kind] = (self.selected_case, self.selected_algorithm, self.limit,
+                                         tuple(f.value for f in fields))
+        self.kind = kind
+        self.trainer = self._trainers.get(kind)
+        self._cases = self._target_options_key = self._editor_key = self._loaded_key = None
+        self.selected_case, self.selected_algorithm, self.limit, values = self._destinations.get(
+            kind, (None, '', 50, ('', 'all', 'all', 'all', 'all', False)))
+        for field, value in zip(fields, values): field.value = value
+        self.hidden = self.notes_open = False
+        self._case_rows = {}
+        self.piece_picker.selected = [kind]
+
+    def _set_mode(self, mode, kind=None):
+        if kind is not None and kind != self.kind:
+            self._trainer_return = self._walkthrough_return = False
+            self._use_kind(kind)
         self.case_converter.cancel_pending()
         self.playground_converter.cancel_pending()
         self._navigation_token += 1
@@ -913,7 +977,9 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
 
     def _render_trainer(self):
         if self.trainer is None:
-            self.trainer = CornerTrainer(data=self.state)
+            trainer_type = EdgeTrainer if self.kind == 'edges' else CornerTrainer
+            self.trainer = trainer_type(data=self.state)
+            self._trainers[self.kind] = self.trainer
             self.trainer.open_case_callback = self._open_trainer_case
             self.trainer.session_change_callback = self._sync_trainer_scheme
         self.trainer.refresh(self.scheme, update=False)
@@ -940,20 +1006,28 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self.scheme_picker.tooltip = (present(message("Uses this scheme's corner buffer, orientation, letters and cycle-break preferences.") if self.mode == 'walkthrough' else None))
         self.title.size = 20 if width < 760 else 24
         self.section_menu.value = self.mode
+        has_picker = self.mode in ('library', 'trainer')
+        self.piece_picker.selected = [self.kind]
         self.section_menu.width = width
-        self.scheme_picker.width = min(200, max(108, width * .38))
-        self.scheme_picker.height = 38
-        self.header_top.height = 42
-        if width >= 1080:
+        self.scheme_picker.width = min(174, max(132, width * .40))
+        self.scheme_picker.height = 48
+        self.header_top.height = 48
+        extras = [self.piece_picker] if has_picker else []
+        if width >= (1180 if has_picker else 1080):
             self.section_nav.expand = True
-            self.header_top.content = ft.Row([self.title, self.section_nav, self.scheme_picker], spacing=12)
+            self.header_top.content = ft.Row([self.title, self.section_nav, *extras, self.scheme_picker], spacing=8)
             self.header.controls = [self.header_top]
-            self.header.height = 42
+            self.header.height = 48
         else:
-            self.section_nav.expand = False
-            self.header_top.content = ft.Row([ft.Container(self.title, expand=True), self.scheme_picker], spacing=8)
-            self.header.controls = [self.header_top, self.section_menu if width < 760 else self.section_nav]
-            self.header.height = 82
+            self.section_nav.expand = True
+            self.header_top.content = ft.Row([ft.Container(self.title, expand=True), self.scheme_picker], spacing=6)
+            nav = self.section_menu if width < 760 else self.section_nav
+            if has_picker:
+                nav.expand = True
+                nav.width = None
+                nav = ft.Row([nav, self.piece_picker], height=48, spacing=4)
+            self.header.controls = [self.header_top, nav]
+            self.header.height = 100 if width < 760 or has_picker else 88
         for key, button in self.section_buttons.items():
             selected = key == self.mode
             button.style = ft.ButtonStyle(
@@ -1013,7 +1087,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         sidebar_width, gap, padding = 244, 10, 10
         detail_width = width - sidebar_width - gap if wide else width
         inner_width = detail_width - padding * 2
-        self.case_list.height = max(72, available - 306 - (86 if self.filter_more.expanded else 0)) if wide else 180
+        self.case_list.height = max(72, available - 336 - (96 if self.filter_more.expanded else 0)) if wide else 180
         sidebar_content = ft.Column([self.search, self.subset, self.first_target, self.second_target,
             self.filter_more, self.list_summary, self.case_list, self.more_button], spacing=6, tight=True)
         if wide and inner_width >= 760:

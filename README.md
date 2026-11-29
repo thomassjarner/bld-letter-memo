@@ -3,7 +3,23 @@
 A compact training workspace for blindfolded 3×3 Rubik’s Cube solving.
 Build a letter scheme and pair dictionary, train memo, time solves, trace
 scrambles and study algorithms. Built with Python and Flet; runs in a browser
-or as a desktop app. Current version: **2.59.0**.
+or as a desktop app. Current version: **2.60.0**.
+
+## 3-style cases
+
+![Method Library with corner and edge study and trainer shortcuts](docs/method-library.png)
+
+Choose **Corners** (UFR) or **Edges** (UF) in **Method Library**, then browse
+cases or start a recall session. The columns stack on phones. The case library
+shows BLDDB alternatives in source-count order. Choose an alternative or save
+your own moves or commutator; each case keeps its own favorite, notes and
+learning status. The edge catalog covers all **440 ordered pairs** on distinct
+non-buffer edges and includes **3,394 move spellings**. No BLDDB network
+request is needed during training. [Catalog credits and reproducible imports](third_party/blddb/NOTICE.md).
+
+The shared **Algorithm Playground** recognizes pure UFR corner and UF edge
+cycles, shows their targets in your scheme, and links to the matching editor.
+**Scramble walkthrough** continues to demonstrate corner solutions.
 
 ## Language / 语言
 
@@ -87,10 +103,10 @@ See [patching instructions](PATCHING.md) for a routine update or the earlier 2.5
   filters for focused editing.
 - **Scramble Memo** — trace a real scramble using your scheme. Explore temporary
   cycle-break alternatives without changing saved preferences.
-- **Method Library** — browse 378 UFR 3-style corner cases, save preferred
+- **Method Library** — browse 378 UFR corner cases and 440 UF edge cases, save preferred
   algorithms, use linked move/commutator fields, explore arbitrary algorithms
   in the Playground, watch a Scramble walkthrough and train case recall.
-- **Practice** — open Blind Timer, Progressive Memo, or the 3-style corner trainer.
+- **Practice** — open Blind Timer, Progressive Memo, or the 3-style corner and edge trainers.
 - **Timer** — a dedicated destination with sessions, history, averages and
   full-cube, edges-only and corners-only training.
 - **Settings** — optional WCA sign-in and cloud sync, five light color themes, dark mode, playback preferences and backup import/export.
@@ -109,7 +125,7 @@ Home groups its shortcuts by what you want to do:
 | **Set up your memo** | Set up your letter scheme; Build your letter pairs |
 | **Analyze a scramble** | Scramble Memo; Scramble walkthrough |
 | **Learning material** | Method Library; Algorithm Playground |
-| **Practice** | Blind Timer; Progressive Memo; 3-style corner trainer |
+| **Practice** | Blind Timer; Progressive Memo; 3-style corner and edge trainers |
 
 Each full-width feature row is one keyboard-accessible link. The four groups
 sit in two columns on wider screens and stack into one scrolling column on
@@ -119,8 +135,8 @@ narrow screens. Home is a route chooser; it does not embed the tools.
 Walkthrough and Playground open their sections directly in the existing
 Method Library. The Method Library Home link opens its overview. Progressive
 Memo opens directly in Practice; its back button still returns to the practice
-menu. The **3-style corner trainer** shortcut opens the existing Method Library
-trainer with its current filters and session retained. The top navigation and
+menu. The **3-style corner trainer** and **3-style edge trainer** shortcuts open their
+Method Library trainers, with separate filters and sessions. The top navigation and
 the original routes remain available, including
 Timer as its own destination. Planned modes stay under **More practice modes**.
 
@@ -222,13 +238,13 @@ can regenerate them with `python scripts/render_preview.py` if Pillow is
 installed. Existing chat messages may retain a previously cached preview;
 the release does not edit those messages or force external cache refreshes.
 
-## 3-style corner trainer
+## 3-style corner and edge trainers
 
-Open **Practice → Open corner trainer**, **Method Library → Corner trainer**,
-or the trainer shortcut on Home. All three open the same **UFR buffer**
-trainer and keep its current session.
+In **Method Library**, choose **Open corner trainer** (UFR) or **Open edge trainer**
+(UF). You can also enter from **Practice** or Home. In either trainer, the
+**Corners / Edges** switch changes pieces without ending the other session.
 
-1. Choose one or more target-layer subsets (U/U, U/D, D/U, D/D), optional first
+1. Choose target-layer subsets (U and D for corners; U, E and D for edges, where E is the middle layer), optional first
    and second target stickers, and learning statuses. Target choices show your
    scheme's letters beside sticker IDs. Favorites can narrow the selection.
    The matching count updates before you start.
@@ -434,9 +450,9 @@ remains visible while your final moves stay authoritative and usable. Edits
 remain drafts until you explicitly save them. There is no new setting or data
 migration for bracket assistance.
 
-## Finding and editing corner cases
+## Finding and editing 3-style cases
 
-Both target filters in **Method Library → 3-style corner cases** show your scheme
+Both target filters in the **Method Library → Case library** show your scheme
 letter alongside the sticker ID (for example, **Æ · UBL**). An unassigned sticker
 keeps its ID. **Clear filters** removes the search and filters together without
 changing the case or the draft in the editor.

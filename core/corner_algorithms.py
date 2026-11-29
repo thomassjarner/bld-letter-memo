@@ -1,10 +1,11 @@
-"""Verified BLDDB manmade UFR algorithms, in upstream popularity order.
+"""Verified BLDDB manmade UFR and UF algorithms, in upstream popularity order.
 
 Code-owned choices never enter the user's saved records. Legacy builtin IDs
 remain round-trippable in backups, but are not offered or executed as defaults.
 Personal algorithms and their explicit preferences still take precedence.
 """
 from core.messages import message
+from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cached_property, lru_cache
 from hashlib import sha256
@@ -12,7 +13,7 @@ import json
 from pathlib import Path
 
 from core.algorithms import parse_algorithm
-from core.corner_cases import corner_cases
+from core.three_style import cases, family, family_name
 
 
 QUALITY_NOTICE = (message('BLDDB manmade algorithms · ranked by source count. Popularity does not guarantee an optimal alg; you can save your own.'))
@@ -20,8 +21,9 @@ CATALOG_PATH = Path(__file__).with_name('blddb_corner_catalog.json')
 
 
 def case_source_url(key):
-    case = corner_cases()[key]
-    return f'https://v2.blddb.net/corner?position=UFR-{case.first}-{case.second}&mode=manmade'
+    kind = family_name(key)
+    case = cases(kind)[key]
+    return f'https://v2.blddb.net/{kind[:-1]}?position={family(kind).BUFFER}-{case.first}-{case.second}&mode=manmade'
 
 
 @dataclass(frozen=True)
@@ -49,26 +51,41 @@ class BuiltinAlgorithm:
 
     @property
     def source_url(self):
-        return 'https://v2.blddb.net/corner?position=' + self.position + '&mode=manmade'
+        kind = 'edge' if self.position.startswith('UF-') else 'corner'
+        return f'https://v2.blddb.net/{kind}?position={self.position}&mode=manmade'
 
 
-@lru_cache(maxsize=1)
-def _snapshot():
-    data = json.loads(CATALOG_PATH.read_text(encoding='utf-8'))
-    if (data.get('schema') != 1 or data['metadata'].get('buffer') != 'UFR'
-            or set(data['cases']) != set(corner_cases())):
-        raise ValueError(message('The bundled BLDDB UFR catalog is incomplete or incompatible.'))
+@lru_cache(maxsize=2)
+def _snapshot(kind='corners'):
+    path = CATALOG_PATH if kind == 'corners' else CATALOG_PATH.with_name('blddb_edge_catalog.json')
+    data = json.loads(path.read_text(encoding='utf-8'))
+    if (data.get('schema') != 1 or data['metadata'].get('buffer') != family(kind).BUFFER
+            or set(data['cases']) != set(cases(kind))):
+        raise ValueError(message('The bundled BLDDB catalog for {0} is incomplete.', family(kind).BUFFER))
     return data
 
 
-def catalog_metadata():
-    return dict(_snapshot()['metadata'])
+def catalog_metadata(kind='corners'):
+    return dict(_snapshot(kind)['metadata'])
 
 
-@lru_cache(maxsize=1)
-def blddb_case_algorithms():
-    result = {}
-    for key, entry in _snapshot()['cases'].items():
+class _RankedCases(Mapping):
+    """Parse the offline snapshot once; materialize only the alternatives a user visits."""
+    def __init__(self, kind):
+        self.entries = _snapshot(kind)['cases']
+        self.buffer = family(kind).BUFFER
+        self.loaded = {}
+
+    def __len__(self):
+        return len(self.entries)
+
+    def __iter__(self):
+        return iter(self.entries)
+
+    def __getitem__(self, key):
+        if key in self.loaded:
+            return self.loaded[key]
+        entry = self.entries[key]
         variants = []
         previous_count = float('inf')
         for rank, group in enumerate(entry['groups'], 1):
@@ -82,16 +99,22 @@ def blddb_case_algorithms():
                 # saved choice survives later popularity changes.
                 identifier = 'builtin:blddb:' + sha256((key + '\n' + item['moves']).encode()).hexdigest()[:24]
                 variants.append(BuiltinAlgorithm(
-                    identifier, item['source'], 'blddb', 'UFR-' + key.replace(':', '-'),
+                    identifier, item['source'], 'blddb', self.buffer + '-' + key.replace(':', '-'),
                     len(sources), rank, index, count, item['moves'], item['commutator'], sources))
         if not variants:
             raise ValueError(message('No BLDDB alternatives for {0}', key))
-        result[key] = tuple(variants)
-    return result
+        self.loaded[key] = tuple(variants)
+        return self.loaded[key]
+
+
+@lru_cache(maxsize=2)
+def blddb_case_algorithms(kind='corners'):
+    return _RankedCases(kind)
 
 
 def builtin_algorithms(key):
-    return blddb_case_algorithms()[key]
+    catalog = blddb_case_algorithms('edges') if family_name(key) == 'edges' else blddb_case_algorithms()
+    return catalog[key]
 
 
 def display_builtin_algorithms(key, retained=()):

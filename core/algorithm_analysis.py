@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from core.algorithms import algorithm_states, normalized_state, parse_algorithm, simplify_moves
 from core.corner_cases import identify_case_state
+from core.edge_cases import identify_case_state as identify_edge
 from core.cube_definitions import CORNER_PIECES, EDGE_PIECES, find_piece_for_sticker
 from core.tracer import _solved
 
@@ -19,6 +20,7 @@ class AlgorithmEffect:
     sticker_changes: tuple
     ufr_case: str | None
     reorients_cube: bool
+    uf_case: str | None = None
 
 
 def analyze_algorithm(algorithm):
@@ -47,7 +49,9 @@ def analyze_algorithm(algorithm):
     edge_cycles, flipped, edges = category(EDGE_PIECES)
     try: ufr_case = identify_case_state(net)
     except ValueError: ufr_case = None
+    try: uf_case = identify_edge(net) if not corners else None
+    except ValueError: uf_case = None
     return AlgorithmEffect(simplify_moves(algorithm.moves), corner_cycles, edge_cycles,
         twisted, flipped, corners, edges,
         tuple((home, destinations[home]) for home in destinations if len(home) > 1 and destinations[home] != home),
-        ufr_case, any(final[position] != home for position, home in solved.items() if len(home) == 1))
+        ufr_case, any(final[position] != home for position, home in solved.items() if len(home) == 1), uf_case)

@@ -1,5 +1,14 @@
 # Third-party notices
 
+## BLDDB
+
+The manmade UFR corner and UF edge catalogs are derived from
+[BLDDB v2](https://v2.blddb.net/), © Zixing Wang and contributors.
+Both catalogs are distributed under GPL-3.0-or-later and credit the
+individual algorithm sheets. The [snapshot notice](third_party/blddb/NOTICE.md)
+lists the pinned revisions, original source data and rebuild commands;
+the [full license](third_party/blddb/upstream/LICENSE) is included.
+
 ## min2phase.js
 
 Source: https://github.com/cs0x7f/min2phase.js

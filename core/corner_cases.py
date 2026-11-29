@@ -1,12 +1,11 @@
 """UFR corner cases, independent of letter labels and preferred algorithms."""
 from core.messages import message
-from collections import deque
-from dataclasses import dataclass
 from functools import lru_cache
 
 from core.algorithms import inverse_state, normalized_state, parse_algorithm
 from core.cube_definitions import CORNER_PIECES, CORNER_STICKER_ORDER, EDGE_STICKER_ORDER, find_piece_for_sticker
-from core.tracer import _apply, _at, _solved
+from core.tracer import _at
+from core.three_style_setups import ThreeStyleCase as CornerCase, generate_cases
 
 BUFFER = 'UFR'
 BASE_ALG = "[R, U' L' U]"
@@ -50,59 +49,10 @@ def identify_case_state(net):
     return case_id(first, second)
 
 
-@dataclass(frozen=True)
-class CornerCase:
-    id: str
-    first: str
-    second: str
-    subset: str
-    starter: str
-    setup: str
-
-
 @lru_cache(maxsize=1)
 def corner_cases():
-    """Generate verified starter conjugates; these are not an optimized alg sheet.
-
-    Breadth-first search tracks one oriented sticker cycle through setups.
-    The case IDs and layer subsets do not depend on the chosen starter alg.
-    """
-    seeds = []
-    for body in (BASE_ALG, "[U' L' U, R]"):
-        initial = inverse_state(normalized_state(parse_algorithm(body)))
-        covered = set()
-        for a in CORNER_STICKER_ORDER:
-            if a in covered or _at(initial, a) == a:
-                continue
-            b = _at(initial, a)
-            triple = (a, b, _at(initial, b))
-            covered.update(triple)
-            seeds.append((triple, (), body))
-    transitions = []
-    for face in 'URFDLB':
-        for suffix in ('', "'", '2'):
-            move = face + suffix
-            state = _apply(_solved(), move)
-            transitions.append((move, {s: _at(state, s) for s in CORNER_STICKER_ORDER}))
-    queue, seen, found = deque(seeds), {s[0] for s in seeds}, {}
-    while queue and len(found) < 378:
-        triple, setup, body = queue.popleft()
-        if BUFFER in triple:
-            index = triple.index(BUFFER)
-            first, second = triple[(index + 1) % 3], triple[(index + 2) % 3]
-            key = case_id(first, second)
-            if key not in found:
-                prefix = ' '.join(setup)
-                alg = f'[{prefix}: {body}]' if prefix else body
-                found[key] = CornerCase(key, first, second, subset_for(first, second), alg, prefix)
-        for move, mapping in transitions:
-            target = tuple(mapping[s] for s in triple)
-            if target not in seen:
-                seen.add(target)
-                queue.append((target, (move,) + setup, body))
-    if len(found) != 378:
-        raise ValueError(message('Could not build the full UFR corner case catalog.'))
-    return {case_id(a, b): found[case_id(a, b)] for a in TARGETS for b in TARGETS if valid_targets(a, b)}
+    keys = [case_id(a, b) for a in TARGETS for b in TARGETS if valid_targets(a, b)]
+    return generate_cases(BUFFER, CORNER_STICKER_ORDER, keys, subset_for, (BASE_ALG, "[U' L' U, R]"))
 
 
 def case_letters(case, scheme):

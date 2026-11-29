@@ -1,4 +1,4 @@
-"""A shuffled, self-rated recall round for the fixed UFR corner library."""
+"""A shuffled, self-rated recall round for a fixed-buffer 3-style library."""
 from core.messages import message, compose, join_text, error_message
 from ui.language import present, tr
 import asyncio
@@ -6,7 +6,7 @@ import asyncio
 import flet as ft
 
 from core.algorithms import Algorithm
-from core.corner_cases import SUBSETS, TARGETS
+from core import three_style
 from core.corner_trainer import CornerRecallSession, STATUSES, TrainerFilters, matching_cases
 from ui.components.algorithm_cube import AlgorithmCube
 from ui.design import action_button, panel, section_title
@@ -15,6 +15,7 @@ from ui.theme_colors import ThemeAwarePage, apply_palette
 
 @ft.control
 class CornerTrainer(ThemeAwarePage, ft.Column):
+    kind = 'corners'
     open_case_callback = None
     session_change_callback = None
 
@@ -23,6 +24,7 @@ class CornerTrainer(ThemeAwarePage, ft.Column):
         return self.data
 
     def init(self):
+        self.family = three_style.family(self.kind)
         self.spacing = 0
         self.scheme = None
         self.session = None
@@ -37,7 +39,7 @@ class CornerTrainer(ThemeAwarePage, ft.Column):
         self._viewer_controls = list(self.viewer.controls)
         self.viewer.letter_switch.value = self.viewer.focus_switch.value = False
         self.subsets = {s: ft.Checkbox(label=present(s), value=True, label_style=ft.TextStyle(size=13),
-                       on_change=self._filter_changed) for s in SUBSETS}
+                       on_change=self._filter_changed) for s in self.family.SUBSETS}
         self.statuses = {s: ft.Checkbox(label=tr(s.title()), value=True, label_style=ft.TextStyle(size=13),
                         on_change=self._filter_changed) for s in STATUSES}
         def target(label):
@@ -67,7 +69,7 @@ class CornerTrainer(ThemeAwarePage, ft.Column):
             frozenset(s for s,c in self.statuses.items() if c.value), bool(self.favorites.value))
 
     def _filter_changed(self, e=None):
-        matches = matching_cases(self.filters(), self.state.data.corner_case_library)
+        matches = matching_cases(self.filters(), self.state.data.corner_case_library, self.kind)
         self.match_text.value = tr('{0} matching cases · one shuffled pass, no repeats', len(matches))
         self.start_button.disabled = not matches
         self._update()
@@ -76,19 +78,20 @@ class CornerTrainer(ThemeAwarePage, ft.Column):
         self.scheme = scheme
         for field, name in ((self.first_target, message('first')), (self.second_target, message('second'))):
             def label(sticker):
-                letter = scheme.corners.stickers.get(sticker, '') if scheme else ''
+                letter = getattr(scheme, self.kind).stickers.get(sticker, '') if scheme else ''
                 return compose('{0} · {1}', letter, sticker) if letter and letter != 'BUFFER' else sticker
-            field.options = [ft.DropdownOption('all', tr('Any {0} target', message(name)))] + [ft.DropdownOption(s, present(label(s))) for s in TARGETS]
+            field.options = [ft.DropdownOption('all', tr('Any {0} target', message(name)))] + [ft.DropdownOption(s, present(label(s))) for s in self.family.TARGETS]
         self.viewer.dark_mode = self.state.data.dark_mode
         self.viewer.set_simultaneous_moves(self.state.data.simultaneous_moves)
         if self.view == 'filters':
-            self.match_text.value = tr('{0} matching cases · one shuffled pass, no repeats', len(matching_cases(self.filters(), self.state.data.corner_case_library)))
-            self.start_button.disabled = not matching_cases(self.filters(), self.state.data.corner_case_library)
+            matches = matching_cases(self.filters(), self.state.data.corner_case_library, self.kind)
+            self.match_text.value = tr('{0} matching cases · one shuffled pass, no repeats', len(matches))
+            self.start_button.disabled = not matches
         self._render()
         if update: self._update()
 
     def _start(self, e=None, cases=None, scheme=None):
-        choices = cases if cases is not None else matching_cases(self.filters(), self.state.data.corner_case_library)
+        choices = cases if cases is not None else matching_cases(self.filters(), self.state.data.corner_case_library, self.kind)
         try:
             self.session = CornerRecallSession(choices, scheme if scheme is not None else self.scheme,
                                                self.state.data.corner_case_library)
@@ -134,7 +137,7 @@ class CornerTrainer(ThemeAwarePage, ft.Column):
         self.viewer.scheme = self.session.scheme
         self.viewer.dark_mode = self.state.data.dark_mode
         self.viewer.load(Algorithm(card.source, card.moves, ()), initial=card.initial,
-                         scheme=self.session.scheme, targets=(card.first, card.second))
+                         scheme=self.session.scheme, targets=(card.first, card.second), buffer=self.family.BUFFER)
         self._loaded_card = card
 
     def _show(self, e=None):
@@ -186,7 +189,7 @@ class CornerTrainer(ThemeAwarePage, ft.Column):
     def _solution(self, card):
         controls = [ft.Text(present(card.letters if '?' not in card.letters else card.first + ' / ' + card.second),
                       size=24, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY, selectable=True),
-            ft.Text(present(f'UFR → {card.first} → {card.second} · {card.subset}'), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+            ft.Text(present(f'{self.family.BUFFER} → {card.first} → {card.second} · {card.subset}'), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
             ft.Text(tr('Commutator'), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
             ft.Text(present(card.commutator or message('No commutator found for this algorithm.')), size=13, selectable=True,
                     font_family='monospace', color=ft.Colors.ON_SURFACE),
@@ -208,10 +211,10 @@ class CornerTrainer(ThemeAwarePage, ft.Column):
         self.listing.width, self.listing.height = width, height
         if self.view == 'filters':
             self.listing.controls = [
-                section_title(message('3-style corner trainer'), ft.Icons.PSYCHOLOGY),
-                ft.Text(tr('UFR buffer · set up your cube, recall the alg, then rate each case once.'), size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+                section_title(message('3-style edge trainer') if self.kind == 'edges' else message('3-style corner trainer'), ft.Icons.PSYCHOLOGY),
+                ft.Text(tr('{0} buffer · set up your cube, recall the alg, then rate each case once.', self.family.BUFFER), size=13, color=ft.Colors.ON_SURFACE_VARIANT),
                 panel(ft.Column([
-                    ft.Text(tr('Target layers · choose one or more'), size=13, color=ft.Colors.ON_SURFACE),
+                    ft.Text(tr('Target layers · U = upper, E = middle, D = lower') if self.kind == 'edges' else tr('Target layers · choose one or more'), size=13, color=ft.Colors.ON_SURFACE),
                     ft.Row(list(self.subsets.values()), wrap=True, spacing=12),
                     ft.ResponsiveRow([self.first_target,self.second_target], spacing=12, run_spacing=10),
                     ft.Text(tr('Learning status · choose one or more'), size=13, color=ft.Colors.ON_SURFACE),
@@ -272,7 +275,7 @@ class CornerTrainer(ThemeAwarePage, ft.Column):
         self.listing.controls.append(panel(ft.Column([
             ft.Text(tr('Setup · from a solved cube'), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
             ft.Text(present(join_text(' ', card.setup)), size=14, selectable=True, font_family='monospace', color=ft.Colors.ON_SURFACE),
-            ft.Text(tr('UFR buffer · Scheme: {0} · hold the cube in your scheme’s U/F orientation.', session.scheme.name if session.scheme else message('sticker IDs')),size=11,color=ft.Colors.ON_SURFACE_VARIANT),
+            ft.Text(tr('{0} buffer · Scheme: {1} · hold the cube in your scheme’s U/F orientation.', self.family.BUFFER, session.scheme.name if session.scheme else message('sticker IDs')),size=11,color=ft.Colors.ON_SURFACE_VARIANT),
         ], spacing=5, tight=True), padding=12))
         actions = []
         if not session.answered:
@@ -317,3 +320,7 @@ class CornerTrainer(ThemeAwarePage, ft.Column):
             self.viewer.stop(update=False)
         elif self.session and self.view == 'recall' and self.session.card is None and not self.busy:
             self._prepare()
+
+
+class EdgeTrainer(CornerTrainer):
+    kind = 'edges'

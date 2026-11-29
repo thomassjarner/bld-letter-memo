@@ -37,7 +37,7 @@ HOME_INDEX, SCHEMES_INDEX, PAIRS_INDEX, SCRAMBLE_INDEX, METHOD_INDEX, PRACTICE_I
 
 
 async def main(page: ft.Page):
-    page.title = "BLD Letter Memo · 2.59.0"
+    page.title = "BLD Letter Memo · 2.60.0"
     page.theme = build_theme()
     page.dark_theme = build_theme(dark=True)
     page.padding = 0
@@ -109,13 +109,14 @@ async def main(page: ft.Page):
         elif name == "Progressive Memo":
             practice_page.open_progressive()
             navigate_to(PRACTICE_INDEX)
-        elif name == "3-style corner trainer":
-            method_page._set_mode("trainer")
+        elif name in ("3-style corner trainer", "3-style edge trainer"):
+            method_page._set_mode("trainer", "edges" if name == "3-style edge trainer" else "corners")
             navigate_to(METHOD_INDEX)
         else:
             navigate_to(next(i for i, (label, _) in enumerate(DESTINATIONS) if label == name))
 
     practice_page.open_trainer_callback = lambda: open_home_destination(message('3-style corner trainer'))
+    practice_page.open_edge_trainer_callback = lambda: open_home_destination(message('3-style edge trainer'))
     home_page = build_home(open_home_destination, data=state)
     pages = [home_page, schemes_page, pairs_page, scramble_page, method_page, practice_page, timer_page, settings_page]
     for i, view in enumerate(pages):
@@ -156,7 +157,7 @@ async def main(page: ft.Page):
             ft.Icon(ft.Icons.VIEW_IN_AR_OUTLINED, size=28, color=ft.Colors.PRIMARY, key="brand_mark"),
             *([] if compact else [ft.Column([
                 ft.Text("BLD Letter Memo", size=16, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
-                ft.Text(tr("Blindfold training · v{0}", "2.59.0"), size=10, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Text(tr("Blindfold training · v{0}", "2.60.0"), size=10, color=ft.Colors.ON_SURFACE_VARIANT),
             ], spacing=1)]),
         ], spacing=9, tight=True)
 

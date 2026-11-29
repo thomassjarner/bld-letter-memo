@@ -10,7 +10,7 @@ import flet.canvas as cv
 FEATURE_NAMES = (
     "home", "schemes", "pairs", "memo", "walkthrough", "library",
     "practice", "timer", "settings", "progressive", "cases", "trainer",
-    "playground", "lesson", "delayed", "drill", "statistics",
+    "playground", "lesson", "delayed", "drill", "statistics", "edge_cases", "edge_trainer",
 )
 
 
@@ -125,6 +125,13 @@ def feature_icon(name, size=22, *, selected=False, muted=False):
             circle(x, y, 1.8, accent, filled=True)
         if name == "trainer":
             line([(9, 9.5), (11, 11.5), (15, 7.5)], accent)
+    elif name in {"edge_cases", "edge_trainer"}:
+        cube(3, 2, 18, 19)
+        # Mark the edge midpoints of the cube; the corner glyph marks its vertices.
+        for x, y in ((7.5, 4.375), (16.5, 4.375), (12, 16.25)):
+            rect(x-1.65, y-1.15, 3.3, 2.3, accent, radius=.45, filled=True)
+        if name == "edge_trainer":
+            line([(8.5, 10), (10.5, 12), (15, 8)], accent)
     elif name == "playground":
         line([(8, 2.5), (16, 2.5)], accent)
         line([(9, 2.5), (9, 9), (3, 19), (4, 21), (20, 21), (21, 19),

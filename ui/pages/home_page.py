@@ -25,7 +25,8 @@ HOME_GROUPS = (
     ("practice", message('Practice'), message('Build recall and track your progress.'), (
         ("timer", message('Blind Timer'), message('Time your solves and review sessions and history.'), message('Timer')),
         ("progressive", message('Progressive Memo'), message('Memo a real scramble, then test your typed recall.'), message('Progressive Memo')),
-        ("trainer", message('3-style corner trainer'), message('Recall your algorithms and review each case.'), message('3-style corner trainer')),
+        ("trainer", message('3-style corner trainer'), message('Recall your corner algorithms from UFR.'), message('3-style corner trainer')),
+        ("edge_trainer", message('3-style edge trainer'), message('Recall your edge algorithms from UF.'), message('3-style edge trainer')),
     )),
 )
 

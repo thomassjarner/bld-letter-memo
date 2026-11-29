@@ -69,6 +69,8 @@ class Difference:
                  "corner_case_library":message('Corner case'),"progressive_memo_history":message('Progressive Memo')}
         root, *rest = self.path
         head = group.get(root, message(root.replace("_", " ").capitalize()))
+        if root == "corner_case_library" and rest and len(rest[0].partition(':')[0]) == 2:
+            head = message('Edge case')
         fields = {"corners","edges","buffer","stickers","memo_orientation","three_style_enabled",
                   "edge_parity_partner","cycle_break_priority","cycle_break_stickers","memo_order",
                   "execution_order","tracing_mode","orientation_memo","algorithms","status","favorite",

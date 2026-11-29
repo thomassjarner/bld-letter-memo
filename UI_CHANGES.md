@@ -1,5 +1,12 @@
 # 2.59.0 · English / 简体中文
 
+## 2.60.0 — edge and corner study
+
+- The Method Library overview has two columns (stacked on narrow screens), each showing its buffer, progress, case browser and trainer. Shared tools appear once.
+- A Corners / Edges switch in the browser and trainer keeps each piece type's filters and current recall session. The edge icon marks the cube's edge midpoints.
+- UF cases, Playground results and recall reveals use edge letters from the selected scheme. No letters or highlighting give away a new trainer card before reveal.
+
+
 **Settings → General → Language** changes the interface without leaving Settings.
 Both choices use their own names, so you can switch back even if you do not
 read the current language. Each browser remembers its own choice. App labels,

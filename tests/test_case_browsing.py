@@ -109,7 +109,7 @@ def test_playground_match_refreshes_labels_and_builtin_preference_and_clears_sta
     view._render_explorer()
     assert 'Solves case · BUR / BUL' in text_values(view.matched_case)
     view.playground_converter.load('R', notify=True)
-    assert 'No matching UFR corner case' in text_values(view.matched_case)
+    assert 'No matching UFR corner or UF edge case' in text_values(view.matched_case)
     assert view.view_case_button.disabled and view.open_case_button.disabled
     assert not view.playground_save.disabled
     view.playground_converter.load('R +', notify=True)

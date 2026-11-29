@@ -1,4 +1,23 @@
-# Update to 2.59.0: Simplified Chinese
+# Update to 2.60.0: 3-style edges
+
+Unzip the release and merge the contents of the extracted folder into your existing
+Desktop checkout, `~/Desktop/letterpairscheme-helper-web`. Keep the checkout's
+`.git` folder, Pages workflow and local Cloudflare configuration. This update
+does not require a new Actions variable, Worker deployment or database migration.
+
+Once the new files are in the Desktop checkout:
+
+```bash
+cd ~/Desktop/letterpairscheme-helper-web &&
+git add -- assets/fonts core data ui tests tools/import_blddb_edges.py third_party/blddb docs/method-library.png README.md THIRD_PARTY_NOTICES.md CHANGELOG.md UI_CHANGES.md PATCHING.md &&
+git commit -m "Add UF 3-style edge cases and recall trainer" &&
+git push origin main
+```
+
+After Pages deploys, open **Method Library → Open edge cases** or **Open edge trainer**.
+In the Playground, paste `L2 U S' L2 S L2 U' L2` to open UF → UB → UL.
+
+## Previous update (2.59.0): Simplified Chinese
 
 Merge the contents of the extracted release into your existing Desktop repository
 (using Finder’s **Merge** for folders). Keep your existing .git directory, Pages

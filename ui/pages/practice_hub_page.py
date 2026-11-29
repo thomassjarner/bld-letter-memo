@@ -13,6 +13,7 @@ from ui.theme_colors import ThemeAwarePage
 class PracticeHubPage(ThemeAwarePage, ft.Column):
     open_timer_callback = None
     open_trainer_callback = None
+    open_edge_trainer_callback = None
     open_memo_callback = None
     open_scheme_callback = None
 
@@ -57,11 +58,14 @@ class PracticeHubPage(ThemeAwarePage, ft.Column):
             activity_card(message('3-style corner trainer'), message('Choose corner cases, recall their algorithms, then retry the ones you missed.'),
                           ft.Icons.SCHOOL_OUTLINED, message('Open corner trainer'), lambda e: self.open_trainer_callback(),
                           message('Algorithm recall'), feature="trainer"),
+            activity_card(message('3-style edge trainer'), message('Choose edge cases, recall their algorithms, then retry the ones you missed.'),
+                          ft.Icons.SCHOOL_OUTLINED, message('Open edge trainer'), lambda e: self.open_edge_trainer_callback(),
+                          message('Algorithm recall'), feature="edge_trainer"),
         ]
         for card in activities:
-            card.col = {"xs": 12, "md": 6, "lg": 4}
+            card.col = {"xs": 12, "md": 6, "xl": 3}
         self.menu.controls = [
-            page_heading(message('Practice'), message('Choose what to train: complete solves, memo, or corner algorithms.')),
+            page_heading(message('Practice'), message('Choose what to train: complete solves, memo, or 3-style algorithms.')),
             ft.ResponsiveRow(activities, spacing=12, run_spacing=12),
             ft.ExpansionTile(title=ft.Text(tr('More practice modes'), size=14, color=ft.Colors.ON_SURFACE),
                 subtitle=ft.Text(tr('Planned activities'), size=12, color=ft.Colors.ON_SURFACE_VARIANT),

@@ -1,4 +1,4 @@
-"""Read-only UFR recall sessions and verified physical-cube setups."""
+"""Read-only corner and edge recall sessions and verified physical-cube setups."""
 from core.messages import message
 from copy import deepcopy
 from dataclasses import dataclass
@@ -7,7 +7,8 @@ import random
 from core.algorithms import inverse_moves, inverse_state, parse_algorithm, simplify_moves
 from core.commutator_finder import execution_signature, find_commutator, has_commutator_structure
 from core.corner_algorithms import builtin_algorithms
-from core.corner_cases import SUBSETS, corner_cases, identify_case_state
+from core.corner_cases import SUBSETS
+from core import three_style
 from core.corner_walkthrough import _normalized_execution, apply_moves
 from core.focused_scrambles import MOVES, solve_facelets, state_facelets
 from core.tracer import _solved
@@ -24,9 +25,9 @@ class TrainerFilters:
     favorites: bool = False
 
 
-def matching_cases(filters, records):
+def matching_cases(filters, records, kind='corners'):
     matches = []
-    for case in corner_cases().values():
+    for case in three_style.cases(kind).values():
         record = records.get(case.id)
         status = record.status if record else message('new')
         if (case.subset in filters.subsets and status in filters.statuses
@@ -71,7 +72,8 @@ def _notation(source, moves, reset):
 def make_card(case_id, scheme, records, rng=None):
     """Select the library's preferred alg, then independently set up its case."""
     rng = rng or random.SystemRandom()
-    case = corner_cases()[case_id]
+    kind = three_style.family_name(case_id)
+    case = three_style.cases(kind)[case_id]
     builtins = builtin_algorithms(case.id)
     record = records.get(case.id)
     preferred = record.preferred_algorithm if record else ''
@@ -81,7 +83,7 @@ def make_card(case_id, scheme, records, rng=None):
     for candidate in (selected, builtins[0]):
         try:
             moves, effect, reset = _normalized_execution(candidate.alg)
-            if identify_case_state(effect) != case.id:
+            if three_style.family(kind).identify_case_state(effect) != case.id:
                 raise ValueError(message('Wrong case'))
             break
         except (ValueError, StopIteration):
@@ -110,11 +112,8 @@ def make_card(case_id, scheme, records, rng=None):
         setup = simplify_moves(inverse_moves(starter_moves))
     if apply_moves(_solved(), setup) != initial or apply_moves(initial, moves) != _solved():
         raise ValueError(message('The setup and solution could not be verified.'))
-    def letter(sticker):
-        value = scheme.corners.stickers.get(sticker, '') if scheme else ''
-        return value if value and value != 'BUFFER' else '?'
     return TrainerCard(case.id, case.first, case.second, case.subset,
-        letter(case.first) + letter(case.second), candidate.name, candidate.id,
+        three_style.case_letters(case, scheme), candidate.name, candidate.id,
         candidate.alg, tuple(moves), _notation(candidate.alg, moves, reset), tuple(setup), warning)
 
 
@@ -132,8 +131,9 @@ class CornerRecallSession:
         self.deck = list(dict.fromkeys(c.id if hasattr(c, 'id') else c for c in cases))
         if not self.deck:
             raise ValueError(message('No cases match these filters.'))
-        if any(key not in corner_cases() for key in self.deck):
-            raise ValueError(message('Unknown corner case.'))
+        kind = three_style.family_name(self.deck[0])
+        if any(key not in three_style.cases(kind) for key in self.deck):
+            raise ValueError(message('Unknown case for this trainer.'))
         self.rng.shuffle(self.deck)
         self.scheme = deepcopy(scheme)
         self.records = deepcopy(records)

@@ -1,4 +1,6 @@
-# BLDDB corner algorithm snapshot
+# BLDDB algorithm snapshots
+
+## Corners · UFR
 
 Source: [BLDDB v2](https://v2.blddb.net), **manmade** corner mode.
 Repository: <https://github.com/nbwzx/blddb>, v2 branch.
@@ -43,3 +45,29 @@ python tools/import_blddb_corners.py --check
 To fetch the same pinned snapshot again and rebuild, use `--download`.
 For a reviewed future revision, explicitly supply its full commit SHA and
 snapshot date, then run the tests before deploying.
+
+## Edges · UF
+
+The [BLDDB v2 manmade edge table](https://v2.blddb.net/edge?position=UF-UB-UL&mode=manmade)
+was retrieved **2026-11-29** from the same repository at
+[`c573091a0819cc43f66e6b3f73dd2c673548e609`](https://github.com/nbwzx/blddb/tree/c573091a0819cc43f66e6b3f73dd2c673548e609).
+The original all-buffer `public/data/edgeManmade.json` is retained in
+`edge-upstream/`. At this revision the source-sheet URLs, sticker mapping,
+table code, upstream README and GPL license are byte-for-byte identical to
+the copies under `upstream/`; the edge catalog records all six input hashes.
+Both the source and derived edge catalog retain the upstream
+[GPL-3.0-or-later license](upstream/LICENSE).
+
+`core/blddb_edge_catalog.json` contains **440 ordered UF cases**, **3,036
+source groups**, and **3,394 move spellings**. It retains the original
+algorithms, any supplied commutators, and attribution to **76 source sheets**.
+The edge importer resolves both sticker orientations of each cycle, keeps
+descending source-count order with stable ties, and verifies every move
+sequence on the full cube. A missing upstream commutator remains missing;
+the actual moves are always available.
+
+To reproduce and check the shipped edge catalog offline:
+
+```bash
+python tools/import_blddb_edges.py --check
+```

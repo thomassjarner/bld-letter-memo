@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.60.0
+
+- Add the 440 UF 3-style edge cases, with 3,394 verified BLDDB move spellings, original source counts, attribution and offline access.
+- Share the case editor, interactive cube, favorites, notes, status tracking and recall flow across corners and edges. Filter edge cases by ordered U/E/D layers and your scheme's first and second stickers.
+- Split Method Library into corner and edge entry points; keep one Playground, lesson and scramble walkthrough. The Playground now opens matching UF edge cases.
+- Add edge trainer shortcuts to Home and Practice, and English and Simplified Chinese interface text. Existing backups, cloud sync and corner preferences keep their format.
+
 ## 2.59.0
 
 - Add English and Simplified Chinese under Settings → General. Apply the interface, Material locale and training terminology in place; remember the language on this browser independently of WCA or backups.

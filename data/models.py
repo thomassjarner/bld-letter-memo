@@ -310,6 +310,7 @@ class AppData:
     )
     active_practice_session: str = "Session 1"
     progressive_memo_history: List[ProgressiveMemoAttempt] = field(default_factory=list)
+    # Keep the v18 wire key. UFR keys (UBL:UBR) and UF keys (UB:UL) are disjoint.
     corner_case_library: Dict[str, CornerCaseRecord] = field(default_factory=dict)
     playground_algorithms: List[PlaygroundAlgorithm] = field(default_factory=list)
     dark_mode: bool = False

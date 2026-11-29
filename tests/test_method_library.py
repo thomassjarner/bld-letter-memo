@@ -54,7 +54,8 @@ def test_subsets_are_selected_inside_the_case_library_and_the_lesson_remains_acc
     view = click_nav(page, 'Method Library')
     before = deepcopy(repo.data.to_dict())
     actions = [c for c in walk(view.body) if isinstance(c, ft.TextButton)]
-    assert [c.content for c in actions] == ['Open corner cases', 'Open corner trainer', 'Open Playground', 'Open walkthrough']
+    assert [c.content for c in actions] == ['Open corner cases', 'Open corner trainer', 'Open edge cases', 'Open edge trainer',
+                                           'Open Playground', 'Open walkthrough', 'Open lesson']
     actions[0].on_click(None)
     for subset, count in (('U/U', 54), ('U/D', 108), ('D/U', 108), ('D/D', 108)):
         view.subset.value = subset

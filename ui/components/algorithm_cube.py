@@ -101,12 +101,12 @@ class AlgorithmCube(ft.Column):
         self.display_switches.spacing = 6
         self.display_switches.controls.append(self.reset_view)
         self.counter = ft.Text('0 / 0', size=12, color=ft.Colors.ON_SURFACE_VARIANT, tooltip=tr('Moves completed'))
-        self.speed = ft.Dropdown(value='.6', width=106, height=36, dense=True, text_size=12,
+        self.speed = ft.Dropdown(value='.6', width=106, height=48, dense=True, text_size=12,
             content_padding=ft.Padding.symmetric(horizontal=8, vertical=3),
             tooltip=tr('Playback speed'),
             color=ft.Colors.ON_SURFACE, label_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT),
             options=[ft.DropdownOption('.3', tr('Fast')), ft.DropdownOption('.6', tr('Normal')), ft.DropdownOption('1.2', tr('Slow'))])
-        self.playback_mode = ft.Dropdown(value='full', width=138, height=36, dense=True, text_size=12,
+        self.playback_mode = ft.Dropdown(value='full', width=138, height=48, dense=True, text_size=12,
             content_padding=ft.Padding.symmetric(horizontal=8, vertical=3),
             color=ft.Colors.ON_SURFACE, visible=False,
             options=[ft.DropdownOption('full', tr('Full alg')), ft.DropdownOption('components', tr('Components'))],
