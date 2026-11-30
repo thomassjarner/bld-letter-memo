@@ -5,7 +5,7 @@ import asyncio
 
 import flet as ft
 
-from core.algorithms import parse_algorithm, simplified_algorithm
+from core.algorithms import execution_moves, unsigned_half, performance_algorithm, parse_algorithm, simplified_algorithm, simplify_moves
 from core.commutator_finder import find_commutator, has_commutator_structure
 from ui.commutator_editing import (CommutatorEditor, constrain_selection, contains_square_bracket, empty_commutator,
                                    index_to_utf16, utf16_to_index)
@@ -14,11 +14,16 @@ from ui.commutator_editing import (CommutatorEditor, constrain_selection, contai
 @ft.control
 class AlgorithmConverter(ft.Column):
     on_result = None
+    on_direction_edit = None
 
     def init(self):
         self.spacing = 8
         self._revision = 0
         self._source = ''
+        self._direction_base = self._direction_moves = None
+        self._direction_notation = ''
+        self._has_directions = False
+        self.direction_only = False
         self._comm_snapshot = self._final_snapshot = ''
         self.algorithm = None
         self.pending = False
@@ -38,6 +43,7 @@ class AlgorithmConverter(ft.Column):
         self.commutator.helper_max_lines = 2
         self.final_alg = self._field(message('Final alg'), message("R U R' U' · wide/slice moves also work"),
             lambda e: self._input('final', self.final_alg.value or ''))
+        self.final_alg.on_blur = self.final_alg.on_submit = self._finish_final
         self.status = ft.Text(tr('Paste in either field; the other updates automatically.'), size=11,
                               color=ft.Colors.ON_SURFACE_VARIANT)
         self.controls = [self.commutator, self.final_alg, self.status]
@@ -162,11 +168,14 @@ class AlgorithmConverter(ft.Column):
         if notify and self.on_result is not None: self.on_result(self)
         if self._page() is not None: self.update()
 
-    def load(self, source, *, notify=False):
+    def load(self, source, *, notify=False, performance=None, track_directions=False):
         self.cancel_pending()
         self._needs_reverse = False
         self.incomplete = False
         self._source = source or ''
+        self._direction_base = self._source if track_directions else None
+        self._has_directions = bool(performance)
+        self.direction_only = False
         self.algorithm = None
         self.commutator.error_text = self.final_alg.error_text = None
         self._set_commutator('')
@@ -189,8 +198,26 @@ class AlgorithmConverter(ft.Column):
                 self.final_alg.value = self._source
                 self.final_alg.error_text = present(error_message(ex))
                 self.status.value = tr('Edit the algorithm to preview it.')
+        self._direction_notation = self.commutator.value or ''
+        self._direction_moves = execution_moves(self.algorithm.moves) if track_directions and self.algorithm is not None else None
+        if performance and self.algorithm is not None:
+            self.algorithm = performance_algorithm(self.algorithm, performance)
+            self.final_alg.value = simplified_algorithm(self.algorithm).expanded
+            self.direction_only = self.final_alg.value == performance
         self._snapshots()
         self._publish(notify)
+
+    def _finish_final(self, e=None):
+        if self.last_input != 'final': return
+        self.sync(notify=False)
+        if self.algorithm is None: return
+        clean = execution_moves(self.algorithm.moves)
+        if clean and len(clean) < len(simplify_moves(self.algorithm.moves)):
+            # Show the wide spelling once editing ends. Preserve the exact pasted
+            # source for commutator tracking and leave the caret alone while typing.
+            self.final_alg.value = ' '.join(clean)
+            self._snapshots()
+        self._publish(notify=False)
 
     def _set_status(self, found):
         count = len(simplified_algorithm(self.algorithm).moves)
@@ -201,6 +228,24 @@ class AlgorithmConverter(ft.Column):
         self.cancel_pending()
         self._needs_reverse = False
         self.incomplete = False
+        was_direction_edit = self.direction_only
+        self.direction_only = False
+        if direction == 'final' and self._direction_moves is not None and self.on_direction_edit:
+            raw = tuple(source.split())
+            usual = self._direction_moves
+            if ((raw != usual or was_direction_edit or self._has_directions) and tuple(map(unsigned_half, raw)) == tuple(map(unsigned_half, usual))
+                    and self.on_direction_edit(self._direction_base, raw)):
+                self.direction_only = True
+                self._has_directions = raw != usual
+                self._source, self.last_input = self._direction_base, 'final'
+                self.algorithm = performance_algorithm(self._source, ' '.join(raw))
+                self.commutator.error_text = self.final_alg.error_text = None
+                self.final_alg.value = source
+                self._set_commutator(self._direction_notation)
+                self.status.value = tr('Half-turn direction saved for this algorithm.')
+                self._snapshots()
+                self._publish(notify)
+                return
         self.last_input, self.algorithm = direction, None
         self.commutator.error_text = self.final_alg.error_text = None
         target = self.commutator if direction == 'commutator' else self.final_alg

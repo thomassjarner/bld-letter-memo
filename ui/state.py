@@ -412,6 +412,7 @@ class AppState:
             raise ValueError(message('The algorithm no longer exists. Save it as a new alternative.'))
         record = self.data.corner_case_library.setdefault(key, CornerCaseRecord())
         if existing:
+            if existing.alg != source.strip(): record.executions.pop(existing.id, None)
             existing.name, existing.alg = name.strip() or message('Personal alg'), source.strip()
             algorithm = existing
         else:
@@ -420,6 +421,22 @@ class AppState:
         record.preferred_algorithm = algorithm.id
         self._save(notify=False)
         return algorithm.id
+
+    def set_execution_directions(self, key, variant_id, source, moves):
+        from core.algorithms import parse_algorithm, execution_moves, unsigned_half
+        base = execution_moves(parse_algorithm(source).moves)
+        moves = tuple(moves)
+        if tuple(map(unsigned_half, moves)) != tuple(map(unsigned_half, base)): return False
+        record = self.data.corner_case_library.get(key)
+        value = ' '.join(moves) if moves != base else ''
+        if (record.executions.get(variant_id, '') if record else '') != value:
+            if value:
+                record = self.data.corner_case_library.setdefault(key, CornerCaseRecord())
+                record.executions[variant_id] = value
+            else:
+                record.executions.pop(variant_id, None)
+            self._save(notify=False)
+        return True
 
     def update_corner_case(self, key, *, status=None, notes=None, favorite=None, preferred=None):
         from core import three_style
@@ -449,6 +466,7 @@ class AppState:
         record = self.data.corner_case_library.get(key)
         if record is None or not any(a.id == algorithm_id for a in record.algorithms):
             return
+        record.executions.pop(algorithm_id, None)
         record.algorithms = [a for a in record.algorithms if a.id != algorithm_id]
         if record.preferred_algorithm == algorithm_id:
             record.preferred_algorithm = ''

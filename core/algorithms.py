@@ -5,6 +5,7 @@ adds slices, rotations, lowercase/wide turns and structured alg notation.
 """
 from core.messages import message
 from dataclasses import dataclass
+from functools import lru_cache
 import re
 
 from core.tracer import MOVES, _at, _key, _orient, _rot, _solved
@@ -14,13 +15,28 @@ MAX_INPUT = 8000
 
 
 def inverse_moves(moves):
-    return tuple(m if m.endswith('2') else m[:-1] if m.endswith("'") else m + "'"
+    return tuple(m if is_half_turn(m) else m[:-1] if m.endswith("'") else m + "'"
                  for m in reversed(moves))
 
 
+def is_half_turn(move):
+    return move.endswith(("2", "2'"))
+
+
+def unsigned_half(move):
+    return move[:-1] if move.endswith("2'") else move
+
+
+def turn_amount(move):
+    if move.endswith("2'"): return -2
+    if move.endswith("2"): return 2
+    return -1 if move.endswith("'") else 1
+
+
+@lru_cache(maxsize=128)
 def move_spec(move):
     face = move[0]
-    amount = 2 if move.endswith('2') else -1 if move.endswith("'") else 1
+    amount = turn_amount(move)
     if face in MOVES:
         axis, layer, direction = MOVES[face]
         layers = (layer, 0) if 'w' in move else (layer,)
@@ -158,6 +174,7 @@ class _Parser:
                     move += suffix
                     self.index += 1
                     if suffix == '2' and self.index < len(self.text) and self.text[self.index] == "'":
+                        move += "'"
                         self.index += 1
                 node = ('move', move)
             else:
@@ -207,43 +224,116 @@ def algorithm_states(algorithm, initial=None):
     return states
 
 
-def simplify_moves(moves):
-    """Combine matching turns, including across commuting same-axis turns.
+@lru_cache(maxsize=2048)
+def wide_pair(first, second):
+    """A face and its adjacent slice, expressed in the outer face's frame."""
+    outer, middle = (second, first) if first[0] in 'MES' else (first, second)
+    if outer.rstrip("2'") not in ('U','D','L','R','F','B') or middle[0] not in 'MES':
+        return None
+    axis, _, face_q = move_spec(outer)
+    other, _, slice_q = move_spec(middle)
+    if axis != other or (face_q - slice_q) % 4:
+        return None
+    # An unsigned double has no directional preference. An explicitly signed
+    # slice can set its direction; two explicitly opposing turns stay separate.
+    if is_half_turn(outer) and middle.endswith("2'"):
+        if outer.endswith("2'") and face_q != slice_q: return None
+        face_q = slice_q
+    suffix = outer[1:]
+    if is_half_turn(outer):
+        suffix = "2" if face_q == move_spec(outer[0] + "2")[2] else "2'"
+    return outer[0] + 'w' + suffix
 
-    Preserve the order of unrelated turns and keep wide/slice/rotation move
-    types distinct. This is cancellation cleanup, not an algorithm optimizer.
-    """
-    result = []
-    for move in moves:
-        base = move.rstrip("2'")
-        amount = 2 if move.endswith('2') else 3 if move.endswith("'") else 1
-        axis = move_spec(move)[0]
-        for index in range(len(result) - 1, -1, -1):
-            previous, count, previous_axis = result[index]
-            if previous_axis != axis:
-                break
-            if previous == base:
-                count = (count + amount) % 4
-                if count:
-                    result[index] = (base, count, axis)
-                else:
-                    result.pop(index)
-                break
-        else:
-            result.append((base, amount, axis))
-            continue
-        # The loop can also end at an unrelated turn rather than a match.
-        if previous_axis != axis:
-            result.append((base, amount, axis))
-    return tuple(base + ('2' if count == 2 else "'" if count == 3 else '')
-                 for base, count, _ in result)
+
+def clean_with_indices(moves, *, cancel=True, fold=True):
+    """Return execution tokens plus the source occurrences that produced each."""
+    items = [(move, (i,)) for i, move in enumerate(moves)]
+    while True:
+        result = []
+        for move, owners in items:
+            base, axis = move.rstrip("2'"), move_spec(move)[0]
+            match = None
+            if cancel:
+                for j in range(len(result)-1, -1, -1):
+                    old = result[j][0]
+                    if move_spec(old)[0] != axis: break
+                    if old.rstrip("2'") == base:
+                        match = j
+                        break
+            if match is None:
+                result.append((move, owners))
+            else:
+                old, earlier = result[match]
+                q = (turn_amount(old) + turn_amount(move)) % 4
+                if q: result[match] = (base + ('', '', '2', "'")[q], earlier + owners)
+                else: result.pop(match)
+        if not fold: return tuple(result)
+        combined = []
+        for move, owners in result:
+            wide = wide_pair(combined[-1][0], move) if combined else None
+            if wide: combined[-1] = (wide, combined[-1][1] + owners)
+            else: combined.append((move, owners))
+        if not cancel or len(combined) == len(result): return tuple(combined)
+        items = combined
+
+
+def simplify_moves(moves):
+    return tuple(m for m, _ in clean_with_indices(moves, fold=False))
+
+
+def execution_moves(moves):
+    return tuple(m for m, _ in clean_with_indices(moves))
+
+
+def raw_half_directions(raw, final):
+    """Map half-turn annotations back to their original, unexpanded occurrences."""
+    raw = list(raw)
+    cleaned = clean_with_indices(raw)
+    if tuple(unsigned_half(m) for m, _ in cleaned) == tuple(map(unsigned_half, final)):
+        for (move, indices), target in zip(cleaned, final):
+            if move != target and is_half_turn(move):
+                for i in indices:
+                    if is_half_turn(raw[i]):
+                        positive = unsigned_half(raw[i])
+                        raw[i] = positive if move_spec(positive)[2] == move_spec(target)[2] else positive + "'"
+    return tuple(raw)
+
+
+def staged_execution(alg):
+    """Keep the written stages, folding only gestures inside each one."""
+    final = execution_moves(alg.moves)
+    try:
+        written = parse_algorithm(alg.source)
+        if tuple(map(unsigned_half, execution_moves(written.moves))) != tuple(map(unsigned_half, final)):
+            written = alg  # e.g. an extra orientation reset was added to a recall card
+    except ValueError:
+        written = alg
+    raw = raw_half_directions(written.moves, final)
+    moves, stages = [], []
+    for stage in written.stages or (Stage(message('Algorithm'),0,len(raw)),):
+        start = len(moves)
+        moves.extend(m for m,_ in clean_with_indices(raw[stage.start:stage.end],cancel=False))
+        stages.append(Stage(stage.label,start,len(moves)))
+    if tuple(moves) == alg.moves and tuple(stages) == alg.stages: return alg
+    return Algorithm(alg.source,tuple(moves),tuple(stages))
+
+
+def performance_algorithm(source, saved=None):
+    """Overlay an exact per-occurrence direction preference on the original source."""
+    alg = parse_algorithm(source) if isinstance(source, str) else source
+    if not saved: return alg
+    original = execution_moves(alg.moves)
+    edited = tuple(saved.split())
+    if edited == original or tuple(map(unsigned_half, original)) != tuple(map(unsigned_half, edited)):
+        return alg
+    return Algorithm(alg.source, edited, (Stage(message('Execution'), 0, len(edited)),))
 
 
 def simplified_algorithm(algorithm):
     """A clean execution sequence; retain the exact original source text."""
     if isinstance(algorithm, str):
         algorithm = parse_algorithm(algorithm)
-    moves = simplify_moves(algorithm.moves)
+    moves = execution_moves(algorithm.moves)
     if moves == algorithm.moves:
         return algorithm
     stages = (Stage(message('Execution'), 0, len(moves)),) if moves else ()

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 import time
 
-from core.algorithms import _Parser, _expand, algorithm_states, inverse_moves, move_spec, parse_algorithm, simplify_moves
+from core.algorithms import is_half_turn, _Parser, _expand, algorithm_states, inverse_moves, move_spec, parse_algorithm, simplify_moves
 from core.legacy_corner_algorithms import ALL_SUBMISSIONS
 
 BASES = ('R', 'L', 'M', 'Rw', 'Lw', 'x', 'U', 'D', 'E', 'Uw', 'Dw', 'y', 'F', 'B', 'S', 'Fw', 'Bw', 'z')
@@ -153,7 +153,7 @@ def find_commutator(source, *, max_checks=5000, max_seconds=.45):
         if len(setup) >= 6: continue
         children = []
         axes = {signature[0][0], signature[-1][0]}
-        cost = (len(moves), sum(2 if m.endswith('2') else 1 for m in moves))
+        cost = (len(moves), sum(2 if is_half_turn(m) else 1 for m in moves))
         for move in MOVES:
             if move_spec(move)[0] not in axes or exhausted(): continue
             core = execution_signature(inverse_moves((move,)) + moves + (move,))
@@ -164,7 +164,7 @@ def find_commutator(source, *, max_checks=5000, max_seconds=.45):
                 if result is not None: return result
             if not core or core in seen: continue
             candidate = _normal_moves(core)
-            next_cost = (len(candidate), sum(2 if m.endswith('2') else 1 for m in candidate))
+            next_cost = (len(candidate), sum(2 if is_half_turn(m) else 1 for m in candidate))
             if next_cost < cost:
                 seen.add(core)
                 children.append((next_cost, candidate, setup + (move,)))

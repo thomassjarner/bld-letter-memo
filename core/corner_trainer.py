@@ -82,7 +82,7 @@ def make_card(case_id, scheme, records, rng=None):
     warning = ''
     for candidate in (selected, builtins[0]):
         try:
-            moves, effect, reset = _normalized_execution(candidate.alg)
+            moves, effect, reset = _normalized_execution(candidate.alg, record.executions.get(candidate.id) if record else None)
             if three_style.family(kind).identify_case_state(effect) != case.id:
                 raise ValueError(message('Wrong case'))
             break

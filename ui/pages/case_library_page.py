@@ -5,7 +5,7 @@ import random
 
 import flet as ft
 
-from core.algorithms import inverse_state, normalized_state, parse_algorithm, simplified_algorithm
+from core.algorithms import Algorithm, performance_algorithm, inverse_state, normalized_state, parse_algorithm, simplified_algorithm
 from core.algorithm_analysis import analyze_algorithm
 from core.corner_algorithms import (QUALITY_NOTICE, builtin_algorithms, display_builtin_algorithms,
                                     catalog_metadata, case_source_url)
@@ -111,6 +111,8 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self.case_converter = AlgorithmConverter()
         self.playground_converter = AlgorithmConverter()
         self.case_converter.on_result = self._case_input_changed
+        self.case_converter.on_direction_edit = self._save_directions
+        self.case_converter.final_alg.tooltip = tr("Add a prime to a half turn (R2') to reverse its animation for this algorithm.")
         self.playground_converter.on_result = self._playground_input_changed
         self.algorithm_field = self.case_converter.final_alg
         self.explorer_field = self.playground_converter.final_alg
@@ -220,7 +222,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         ]
         tools = [
             ('explorer', 'playground', message('Algorithm Playground'), message('Inspect corner and edge cycles in any algorithm.'), message('Open Playground')),
-            ('walkthrough', 'walkthrough', message('Scramble walkthrough'), message('Follow your corner algorithms on the interactive cube.'), message('Open walkthrough')),
+            ('walkthrough', 'walkthrough', message('Scramble walkthrough'), message('Follow your corner and edge algorithms on the interactive cube.'), message('Open walkthrough')),
             ('lesson', 'lesson', message('Commutator Lesson'), message('Play a commutator one part at a time.'), message('Open lesson')),
         ]
         self.overview_controls.append(ft.ResponsiveRow([
@@ -405,14 +407,20 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             algorithm = next((a for a in builtins if a.id == self.selected_algorithm), builtins[0])
         return algorithm.name, algorithm.alg
 
+    def _save_directions(self, source, moves):
+        if self.mode != 'library' or source != self._variant()[1]: return False
+        variant = self.selected_algorithm or builtin_algorithms(self.selected_case)[0].id
+        return self.state.set_execution_directions(self.selected_case, variant, source, moves)
+
     def _load_viewer(self, source, initial, targets=(), identity=None):
-        key = (source, identity)
+        algorithm = source if isinstance(source, Algorithm) else parse_algorithm(source)
+        key = (algorithm.source, identity, algorithm.moves)
         self.viewer.scheme = self.scheme
         self.viewer.dark_mode = self.state.data.dark_mode
         self.viewer.play_button.disabled = False
         if key != self._loaded_key:
             buffer = three_style.for_case(':'.join(targets)).BUFFER if targets else 'UFR'
-            self.viewer.load(parse_algorithm(source), initial=initial, scheme=self.scheme, targets=targets, buffer=buffer)
+            self.viewer.load(algorithm, initial=initial, scheme=self.scheme, targets=targets, buffer=buffer)
             self._loaded_key = key
         else:
             self.viewer._redraw(update=False)
@@ -425,23 +433,26 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         if personal is None and not any(a.id == self.selected_algorithm for a in builtins):
             self.selected_algorithm = ''
         name, source = self._variant()
+        directions = record.executions.get(self.selected_algorithm or builtins[0].id)
         editor_key = (case.id, self.selected_algorithm, source)
         changed_variant = editor_key != self._editor_key
         if not changed_variant:
             self.case_converter.sync(notify=False)
-        preview_source = self.case_converter.source if not changed_variant and self.case_converter.algorithm is not None else source
-        if self._loaded_key != (preview_source, case.id):
-            initial = inverse_state(normalized_state(parse_algorithm(case.starter)))
-            try:
-                if three_style.for_case(case.id).identify_case(parse_algorithm(preview_source)) != case.id:
+        try:
+            preview = (self.case_converter.algorithm if not changed_variant and self.case_converter.algorithm is not None
+                       else performance_algorithm(source, directions))
+            if self._loaded_key != (preview.source, case.id, preview.moves):
+                if three_style.for_case(case.id).identify_case(preview) != case.id:
                     raise ValueError(message('Saved algorithm solves another case. Edit it before using it.'))
-                self._load_viewer(preview_source, initial, (case.first, case.second), case.id)
-            except ValueError as ex:
-                self.error.value = present(error_message(ex) + message(' Showing the most-popular BLDDB algorithm.'))
-                self._load_viewer(builtins[0].alg, initial, (case.first, case.second), case.id)
+                self._load_viewer(preview, inverse_state(normalized_state(parse_algorithm(case.starter))),
+                                  (case.first, case.second), case.id)
+        except ValueError as ex:
+            self.error.value = present(error_message(ex) + message(' Showing the most-popular BLDDB algorithm.'))
+            self._load_viewer(builtins[0].alg, inverse_state(normalized_state(parse_algorithm(case.starter))),
+                              (case.first, case.second), case.id)
         self._editor_base = source, name if personal else tr('My alg')
         if changed_variant:
-            self.case_converter.load(source)
+            self.case_converter.load(source, performance=directions, track_directions=True)
             self.name_field.value = self._editor_base[1]
             self._editor_key = editor_key
         elif not personal and isinstance(self.name_field.value, Message):
@@ -589,7 +600,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
                 raise ValueError(self.algorithm_field.error_text or self.case_converter.commutator.error_text or message('Enter an algorithm to preview it.'))
             if three_style.for_case(case.id).identify_case(algorithm) != case.id:
                 raise ValueError(message('This alg solves a different target order/case.'))
-            self._load_viewer(algorithm.source, inverse_state(normalized_state(parse_algorithm(case.starter))),
+            self._load_viewer(algorithm, inverse_state(normalized_state(parse_algorithm(case.starter))),
                               (case.first, case.second), case.id)
             self.error.value = ''
             self.notice.value = (tr('Verified · {0} moves · corners restored.', len(self.viewer.algorithm.moves)) if self.kind == 'edges'
@@ -605,6 +616,10 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             self.case_converter.sync(notify=False)
             if self.case_converter.algorithm is None:
                 raise ValueError(self.algorithm_field.error_text or self.case_converter.commutator.error_text or message('Enter a valid algorithm before saving.'))
+            if self.case_converter.direction_only and self._editor_base and self.name_field.value == self._editor_base[1]:
+                self.notice.value = tr('Half-turn direction saved for this algorithm.')
+                self._update()
+                return
             self.selected_algorithm = self.state.save_case_algorithm(self.selected_case,
                 self.name_field.value or '', self.case_converter.source,
                 self.selected_algorithm if update else None)
@@ -674,11 +689,11 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
                 size=12, color=ft.Colors.ON_SURFACE_VARIANT)]
             self.explorer_effect.value = ''
         else:
-            if source != self._playground_analysis_source or self._loaded_key != (source, 'playground'):
+            if source != self._playground_analysis_source or self._loaded_key != (source, 'playground', converter.algorithm.moves):
                 self._analysis = analyze_algorithm(converter.algorithm)
                 self._identified = self._analysis.ufr_case or self._analysis.uf_case
                 targets = tuple(self._identified.split(':')) if self._identified else ()
-                self._load_viewer(source, None, targets, 'playground')
+                self._load_viewer(converter.algorithm, None, targets, 'playground')
                 self._playground_analysis_source = source
             self.viewer.set_sequence_visible(True)
             self._render_effect()
@@ -748,7 +763,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             algorithm_text,
         ]
         try:
-            algorithm = parse_algorithm(selected.alg)
+            algorithm = performance_algorithm(selected.alg, record.executions.get(selected.id) if record else None)
             if three_style.for_case(case.id).identify_case(algorithm) != case.id:
                 raise ValueError(message('The saved algorithm does not solve this case.'))
             moves = simplified_algorithm(algorithm).expanded
@@ -839,7 +854,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self._update()
 
     def _open_playground_draft(self, e=None):
-        source = self.case_converter.source
+        source = self.case_converter.final_alg.value if self.case_converter.direction_only else self.case_converter.source
         self._set_mode('explorer')
         self._new_playground(source)
 
@@ -961,7 +976,13 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         if self.walkthrough is None:
             self.walkthrough = CornerWalkthrough(data=self.state)
             self.walkthrough.open_case_callback = self._open_walkthrough_case
-        self.walkthrough.refresh(self.label_scheme, update=False)
+        pending = getattr(self, '_incoming_walkthrough', None)
+        self._incoming_walkthrough = None
+        if pending is not None:
+            self.walkthrough.open_scramble(pending, self.label_scheme, self.kind)
+        else:
+            self.walkthrough.refresh(self.label_scheme, update=False)
+            self.walkthrough.set_kind(self.kind)
         self._layout()
 
     def _sync_trainer_scheme(self):
@@ -986,10 +1007,13 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self.trainer.set_active(self.active)
         self._layout()
 
+    def open_scramble_analysis(self, scramble, scheme_name=None, kind='corners'):
+        self.label_scheme = scheme_name if scheme_name in self.state.data.schemes else self.state.data.active_scheme
+        self._incoming_walkthrough = scramble
+        self._set_mode('walkthrough', kind)
+
     def open_corner_walkthrough(self, scramble, scheme_name=None):
-        if scheme_name in self.state.data.schemes: self.label_scheme = scheme_name
-        self._set_mode('walkthrough')
-        self.walkthrough.open_scramble(scramble, self.label_scheme)
+        self.open_scramble_analysis(scramble, scheme_name, 'corners')
 
     def _choose_scheme(self, e):
         if self.mode == 'trainer' and self.trainer and self.trainer.view == 'recall' and self.trainer.session:
@@ -1003,10 +1027,10 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         width, height = self._viewport
         self._sync_trainer_scheme()
         self.scheme_picker.label = present(message('Scheme') if self.mode == 'walkthrough' else message('Letter labels'))
-        self.scheme_picker.tooltip = (present(message("Uses this scheme's corner buffer, orientation, letters and cycle-break preferences.") if self.mode == 'walkthrough' else None))
+        self.scheme_picker.tooltip = (present(message("Uses this scheme's buffer, orientation, letters and cycle-break preferences.") if self.mode == 'walkthrough' else None))
         self.title.size = 20 if width < 760 else 24
         self.section_menu.value = self.mode
-        has_picker = self.mode in ('library', 'trainer')
+        has_picker = self.mode in ('library', 'trainer', 'walkthrough')
         self.piece_picker.selected = [self.kind]
         self.section_menu.width = width
         self.scheme_picker.width = min(174, max(132, width * .40))

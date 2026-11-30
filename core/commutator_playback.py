@@ -3,7 +3,7 @@ from core.messages import message
 from dataclasses import dataclass
 from functools import lru_cache
 
-from core.algorithms import _Parser, inverse_moves, move_spec, parse_algorithm
+from core.algorithms import clean_with_indices, raw_half_directions, unsigned_half, _Parser, inverse_moves, move_spec, parse_algorithm
 from core.commutator_finder import execution_signature, find_commutator
 
 
@@ -135,24 +135,24 @@ def commutator_study(source):
 
 
 def _clean_tracking(tracked):
-    """Carry token ownership through the existing same-axis move cleanup."""
-    result = []
-    for item in tracked:
-        base, axis = item.move.rstrip("2'"), move_spec(item.move)[0]
-        amount = 2 if item.move.endswith('2') else 3 if item.move.endswith("'") else 1
-        for index in range(len(result) - 1, -1, -1):
-            previous, count, previous_axis, refs, comps = result[index]
-            if previous_axis != axis: break
-            if previous == base:
-                count = (count + amount) % 4
-                if count: result[index] = (base, count, axis, refs | item.references, comps | item.components)
-                else: result.pop(index)
-                break
-        else:
-            result.append((base, amount, axis, item.references, item.components)); continue
-        if previous_axis != axis: result.append((base, amount, axis, item.references, item.components))
-    return tuple(TrackedMove(base + ('2' if count == 2 else "'" if count == 3 else ''), refs, comps)
-                 for base, count, axis, refs, comps in result)
+    return tuple(TrackedMove(move, frozenset().union(*(tracked[i].references for i in indices)),
+                             frozenset().union(*(tracked[i].components for i in indices)))
+                 for move, indices in clean_with_indices(m.move for m in tracked))
+
+
+def component_execution(study, final):
+    """Fold within each part; map signed half turns by occurrence, never by face alone."""
+    raw = raw_half_directions(study.moves, final)
+    moves, tracking, components = [], [], []
+    for part in study.components:
+        start = len(moves)
+        for move, idx in clean_with_indices(raw[part.start:part.end], cancel=False):
+            pieces = [study.tracked[part.start+i] for i in idx]
+            moves.append(move)
+            tracking.append(TrackedMove(move, frozenset().union(*(x.references for x in pieces)),
+                                        frozenset().union(*(x.components for x in pieces))))
+        components.append(Component(part.label, start, len(moves)))
+    return tuple(moves), tuple(tracking), tuple(components)
 
 
 def _axis_groups(tracked):
@@ -175,7 +175,8 @@ def align_notation(study, moves):
     if study is None or execution_signature(study.moves) != execution_signature(moves): return None
     if moves == study.moves: return study.tracked
     cleaned = _clean_tracking(study.tracked)
-    if moves == tuple(m.move for m in cleaned): return cleaned
+    if tuple(map(unsigned_half, moves)) == tuple(unsigned_half(m.move) for m in cleaned):
+        return tuple(TrackedMove(m, t.references, t.components) for m, t in zip(moves, cleaned))
     source = _axis_groups(study.tracked)
     target = _axis_groups(tuple(TrackedMove(m, frozenset((i,))) for i, m in enumerate(moves)))
     if len(source) != len(target): return None

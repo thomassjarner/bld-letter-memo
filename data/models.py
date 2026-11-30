@@ -261,8 +261,10 @@ class CornerCaseRecord:
     notes: str = ""
     favorite: bool = False
 
+    executions: Dict[str, str] = field(default_factory=dict)  # optional half-turn directions by variant ID
+
     def to_dict(self):
-        return {"algorithms": [a.to_dict() for a in self.algorithms],
+        return {**({"executions": dict(self.executions)} if self.executions else {}), "algorithms": [a.to_dict() for a in self.algorithms],
                 "preferred_algorithm": self.preferred_algorithm, "status": self.status,
                 "notes": self.notes, "favorite": self.favorite}
 
@@ -282,6 +284,8 @@ class CornerCaseRecord:
             algorithms.append(algorithm)
         status = d.get("status", "new")
         return CornerCaseRecord(algorithms=algorithms,
+            executions={k:v for k,v in d["executions"].items() if isinstance(k,str) and isinstance(v,str) and len(v)<=8000}
+                       if isinstance(d.get("executions"),dict) else {},
             preferred_algorithm=str(d.get("preferred_algorithm", "")),
             status=status if status in ("new", "learning", "learned") else "new",
             notes=str(d.get("notes", "")), favorite=bool(d.get("favorite", False)))

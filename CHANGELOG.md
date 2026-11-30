@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.61.0
+
+- Open 3-style analysis from any timer scramble or solve. Switch between corner and edge walkthroughs without re-entering the scramble; focused sessions open on their own piece type.
+- Select an underlined cycle-break letter to change the target sticker or restore the scheme’s suggestion. The memo, case links and cube replay update together.
+- Play matching adjacent face and slice turns as one wide turn. Set the direction of individual half turns in Final Alg without duplicating or re-ranking the selected algorithm. These preferences travel in backups and cloud sync.
+
 ## 2.60.0
 
 - Add the 440 UF 3-style edge cases, with 3,394 verified BLDDB move spellings, original source counts, attribution and offline access.

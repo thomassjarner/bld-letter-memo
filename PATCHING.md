@@ -1,4 +1,19 @@
-# Update to 2.60.0: 3-style edges
+# Update to 2.61.0
+
+Extract the ZIP, then merge the contents of `bld-letter-memo-web-2.61.0` into your Desktop checkout (`~/Desktop/letterpairscheme-helper-web`). Keep your existing Git, GitHub Actions and local Cloudflare configuration. No Worker deployment, database changes or Actions variable changes are needed.
+
+After merging, run this in Terminal:
+
+```bash
+cd ~/Desktop/letterpairscheme-helper-web &&
+git add -- assets/fonts core data ui tests README.md CHANGELOG.md UI_CHANGES.md PATCHING.md &&
+git commit -m "Add edge walkthroughs, editable cycle breaks and turn directions" &&
+git push origin main
+```
+
+After Pages finishes deploying, open **Timer → 3-style analysis** and switch between **Corners** and **Edges**.
+
+## Previous update (2.60.0): 3-style edges
 
 Unzip the release and merge the contents of the extracted folder into your existing
 Desktop checkout, `~/Desktop/letterpairscheme-helper-web`. Keep the checkout's

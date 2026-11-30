@@ -1,3 +1,9 @@
+# 2.61.0 · Scramble walkthrough and execution
+
+- The existing Corners / Edges selector now also switches the walkthrough. Timer, last-solve and history shortcuts open the same screen.
+- The memo sits directly above the algorithm cards. Tap an underlined break to pick another sticker; playback jumps to the affected pair. The cube keeps its full workspace.
+- Compatible face/slice turns share one playback step. A prime on a half turn in Final Alg changes that occurrence’s animation without adding a personal alternative.
+
 # 2.59.0 · English / 简体中文
 
 ## 2.60.0 — edge and corner study

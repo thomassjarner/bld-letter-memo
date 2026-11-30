@@ -16,7 +16,7 @@ HOME_GROUPS = (
     )),
     ("analyze", message('Analyze a scramble'), message('Understand a scramble before you solve it.'), (
         ("memo", message('Scramble Memo'), message('Trace your targets and explore cycle-break choices.'), message('Scramble Memo')),
-        ("walkthrough", message('Scramble walkthrough'), message('Follow your corner algorithms on the interactive cube.'), message('Scramble walkthrough')),
+        ("walkthrough", message('Scramble walkthrough'), message('Follow your corner and edge algorithms on the interactive cube.'), message('Scramble walkthrough')),
     )),
     ("learn", message('Learning material'), message('Understand and refine your method.'), (
         ("library", message('Method Library'), message('Study 3-style cases, save algorithms and find lessons.'), message('Method Library')),

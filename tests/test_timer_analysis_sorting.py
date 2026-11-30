@@ -72,8 +72,8 @@ def test_sorted_history_routes_copy_and_deletion_reference_the_original_solve():
     timer.time_sort_button.on_click(None)
     row = timer.history.controls[0]
     memo, analysis = [], []
-    timer.open_memo_callback = memo.append;timer.open_corner_walkthrough_callback = analysis.append
-    for label in ['Scramble Memo · saved solve','3-style corner analysis · saved solve']:
+    timer.open_memo_callback = memo.append;timer.open_analysis_callback = lambda scramble, kind: analysis.append(scramble)
+    for label in ['Scramble Memo · saved solve','3-style analysis · saved solve']:
         next(c for c in walk(row) if isinstance(c,ft.IconButton) and c.tooltip==label).on_click(None)
     assert memo == ['D'] and analysis == ['D']
     with patch.object(timer,'_copy_time_and_scramble') as copy:
@@ -86,7 +86,7 @@ def test_sorted_history_routes_copy_and_deletion_reference_the_original_solve():
 def test_current_and_last_solve_have_separate_named_analysis_routes_and_original_feature_icons():
     _, repo, timer = timer_with_solves(sample_solves())
     memo, analysis = [], []
-    timer.open_memo_callback = memo.append;timer.open_corner_walkthrough_callback = analysis.append
+    timer.open_memo_callback = memo.append;timer.open_analysis_callback = lambda scramble, kind: analysis.append(scramble)
     timer.current_scramble='R U';timer.last_solve_index=2;timer._safe_update()
     timer.scramble_memo_button.on_click(None);timer.corner_walkthrough_button.on_click(None)
     timer.memo_button.on_click(None);timer.corner_analysis_button.on_click(None)
@@ -95,7 +95,7 @@ def test_current_and_last_solve_have_separate_named_analysis_routes_and_original
                          (timer.memo_button,'memo'),(timer.corner_analysis_button,'walkthrough')]:
         assert button.icon.key == 'feature_icon_'+name
     assert timer.memo_button.content == 'Scramble Memo'
-    assert timer.corner_analysis_button.content == '3-style corner analysis'
+    assert timer.corner_analysis_button.content == '3-style analysis'
     timer.last_solve_index=None;timer._safe_update();assert timer.corner_analysis_button.disabled
     timer.running=True;timer._safe_update()
     assert timer.scramble_memo_button.disabled and timer.corner_walkthrough_button.disabled

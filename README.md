@@ -3,7 +3,7 @@
 A compact training workspace for blindfolded 3×3 Rubik’s Cube solving.
 Build a letter scheme and pair dictionary, train memo, time solves, trace
 scrambles and study algorithms. Built with Python and Flet; runs in a browser
-or as a desktop app. Current version: **2.60.0**.
+or as a desktop app. Current version: **2.61.0**.
 
 ## 3-style cases
 
@@ -19,7 +19,7 @@ request is needed during training. [Catalog credits and reproducible imports](th
 
 The shared **Algorithm Playground** recognizes pure UFR corner and UF edge
 cycles, shows their targets in your scheme, and links to the matching editor.
-**Scramble walkthrough** continues to demonstrate corner solutions.
+**Scramble walkthrough** uses the same library choices to demonstrate corner and edge solutions.
 
 ## Language / 语言
 
@@ -299,8 +299,8 @@ and generated fallback menu option.
 - The selected choice shows its source-sheet count and snapshot date.
   Hover the source text for contributor names; **BLDDB** opens that exact case
   and the original source-sheet links. Popularity does not guarantee optimality.
-- The case editor, Playground case lookup, Scramble walkthrough and corner
-  trainer use the same catalog. All move sequences are verified as their stated
+- The case editor, Playground case lookup, Scramble walkthrough and both recall
+  trainers use the same catalog. All move sequences are verified as their stated
   pure three-cycles. Available upstream commutators must also match the exact
   execution signature and full cube effect before being bundled.
 - Your personal algorithms, preferences for them, notes, learning statuses and
@@ -348,24 +348,13 @@ web command. Dependencies are pinned in `requirements.txt`.
 
 ## Scramble walkthrough
 
-Open **Method Library → Scramble walkthrough**, select your scheme, paste a
-scramble and generate. Playback uses your preferred verified case algorithms
-and saved cycle-break choices. It pauses between algorithms by default; use
-**Continue to next alg**, or turn off **Pause between algs**. Letters and
-three-piece highlighting have separate switches beneath the cube.
+Open **Method Library → Scramble walkthrough**, paste a scramble, and choose **Corners** or **Edges**. Switching tabs keeps the scramble and scheme. The cube starts in the scramble’s actual state. The right panel shows the memo and its paired algorithms, using your preferred library choices, including any buffer setup required by your scheme.
 
-Cards show commutators, final moves, statistics and links to the case editor.
-**Walkthrough details** beneath the cards contains the memo and extra metadata.
-The case editor's back arrow returns to the same walkthrough position.
-Built-in algorithms use the BLDDB popularity order; save or choose your
-preferred replacements.
+Select an **underlined letter** to change where you shoot into a cycle. Choose a piece and sticker, or **Reset to priority** to return to the suggestion. The walkthrough retraces immediately and takes the cube to the first affected pair. Choices are independent for corners and edges and apply to this scramble only.
 
-Corner twists are left untouched, and a final unpaired target is reserved for
-your separate parity algorithm. Edge display can be hidden, solved or scrambled.
-In the solved-edge preview, UF swaps with your configured helper when needed,
-regardless of the edge buffer. A UF/self or invalid helper uses UR for this
-preview. These display choices do not change tracing preferences or the scramble.
-Timer cube icons open the current scramble or a saved solve in this workspace.
+Use **Pause between algs** to stop at each pair, or **Components** to study each commutator part. Each card links to its case editor. Corner twists, edge flips and any unpaired final shot are left for separate execution. In three-style parity mode the edge memo includes the scheme’s buffer/helper swap, while playback still uses the original physical scramble. On the Corners tab, the solved-edge display keeps its UF/helper swap.
+
+Compatible adjacent face and slice turns play together as one wide move: for example, `M' L'` becomes `Lw'`. In **Final alg**, add or remove a prime on any individual half turn (such as `R2'`, `M2'` or `Rw2'`) to choose its visual direction. The change is remembered for that variant and included in backups and cloud sync. The original commutator, BLDDB sources, preferred choice and move count stay intact.
 
 ## Timer analysis and history
 
@@ -375,11 +364,11 @@ feature icons as Home and navigation:
 | Location | Scramble used |
 | --- | --- |
 | Icons beside the scramble | Current displayed scramble |
-| **Scramble Memo** / **3-style corner analysis** below the time | Last recorded solve |
+| **Scramble Memo** / **3-style analysis** below the time | Last recorded solve |
 | The two icons beside a history entry | That entry's scramble |
 
-**3-style corner analysis** opens the existing Method Library **Scramble
-walkthrough**. The current/last-result actions disable when their target is
+**3-style analysis** opens the existing Method Library **Scramble
+walkthrough** with Corners and Edges tabs. Edges-only sessions open Edges; full and corners-only sessions open Corners. The current/last-result actions disable when their target is
 unavailable or the timer is held/running. Saved history retains its analysis,
 copy and deletion actions.
 

@@ -1,14 +1,14 @@
-"""Verified, read-only corner execution plans using the existing tracer/library."""
+"""Verified, read-only corner and edge execution plans using the existing tracer/library."""
 from core.messages import message
 from collections import deque
 from copy import deepcopy
 from dataclasses import dataclass
 from functools import lru_cache
 
-from core.algorithms import Algorithm, Stage, apply_move, inverse_moves, inverse_state, parse_algorithm, simplify_moves
+from core.algorithms import Algorithm, Stage, apply_move, inverse_moves, inverse_state, execution_moves, performance_algorithm
 from core.corner_algorithms import builtin_algorithms
 from core.cube_definitions import CORNER_PIECES, CORNER_STICKER_ORDER, EDGE_PIECES, EDGE_STICKER_ORDER, find_piece_for_sticker
-from core.tracer import (TraceResult, STANDARD_CORNER_PRIORITY, STANDARD_CORNER_STICKER,
+from core.tracer import (TraceResult, STANDARD_EDGE_PRIORITY, STANDARD_EDGE_STICKER, STANDARD_CORNER_PRIORITY, STANDARD_CORNER_STICKER,
                          _at, _key, _memo_swap_edge_identities, _physical_correct, _solved, _trace_category, simulate)
 from data.models import LetterScheme
 
@@ -60,7 +60,7 @@ def _shot_positions(buffer, target):
 
 
 def corner_shot(state, buffer, target):
-    """Oriented virtual two-corner swap, used only to verify paired execution."""
+    """Oriented virtual two-piece swap, used only to verify paired execution."""
     positions = _shot_positions(buffer, target)
     return {positions[position]: home for position, home in state.items()}
 
@@ -70,13 +70,13 @@ def _pair_effect(buffer, first, second):
 
 
 @lru_cache(maxsize=2048)
-def _normalized_execution(source):
-    algorithm = parse_algorithm(source)
+def _normalized_execution(source, performance=None):
+    algorithm = performance_algorithm(source, performance)
     end = apply_moves(SOLVED, algorithm.moves)
     centers = tuple(_at(end, face) for face in 'ULFRBD')
     frame = next(r for r in rotations() if tuple(_at(r.state, f) for f in 'ULFRBD') == centers)
     reset = inverse_moves(frame.moves)
-    moves = simplify_moves(algorithm.moves + reset)
+    moves = execution_moves(algorithm.moves + reset)
     return moves, apply_moves(end, reset), reset
 
 
@@ -116,32 +116,63 @@ class CornerPlan:
     parity_target: str | None
     warnings: tuple[str, ...]
     remaining_twists: tuple[str, ...] = ()
+    category: str = 'corners'
+
+    def trace_field(self, suffix):
+        return getattr(self.trace, self.category[:-1] + '_' + suffix)
+
 
 
 def target_letter(scheme, sticker):
-    value = scheme.corners.stickers.get(sticker, '')
+    value = (scheme.edges if len(sticker) == 2 else scheme.corners).stickers.get(sticker, '')
     return value if value and value != 'BUFFER' else '?'
 
 
 def build_corner_plan(scramble, scheme, records=None, corner_cycle_break_overrides=None):
+    return build_plan(scramble, scheme, records, 'corners', corner_cycle_break_overrides)
+
+
+def build_edge_plan(scramble, scheme, records=None, edge_cycle_break_overrides=None):
+    return build_plan(scramble, scheme, records, 'edges', edge_cycle_break_overrides)
+
+
+def _odd_corners(state):
+    # Count inversions of physical pieces. Twists do not affect parity; this
+    # also lets someone analyze edges before assigning a corner buffer.
+    ranks = {frozenset(p): i for i, p in enumerate(CORNER_PIECES)}
+    perm = [ranks[frozenset(_at(state, p))] for p in CORNER_PIECES]
+    return sum(a > b for i, a in enumerate(perm) for b in perm[i+1:]) % 2
+
+
+def build_plan(scramble, scheme, records=None, category='corners', overrides=None):
     if scheme is None:
         raise ValueError(message('Choose a letter scheme first.'))
-    buffer = scheme.corners.buffer_sticker or scheme.corners.buffer_piece
-    if buffer not in CORNER_STICKER_ORDER:
-        raise ValueError(message('Set a valid corner buffer in Letter Schemes first.'))
+    if category not in ('corners','edges'): raise ValueError('Unknown piece type')
+    edge = category == 'edges'
+    cat = getattr(scheme, category)
+    pieces, order, priority, stickers, catalog_buffer = (
+        (EDGE_PIECES, EDGE_STICKER_ORDER, STANDARD_EDGE_PRIORITY, STANDARD_EDGE_STICKER, 'UF') if edge else
+        (CORNER_PIECES, CORNER_STICKER_ORDER, STANDARD_CORNER_PRIORITY, STANDARD_CORNER_STICKER, 'UFR'))
+    buffer = cat.buffer_sticker or cat.buffer_piece
+    if buffer not in order:
+        raise ValueError(message('Set a valid edge buffer in Letter Schemes first.') if edge else
+                         message('Set a valid corner buffer in Letter Schemes first.'))
     snapshot = deepcopy(scheme.to_dict())
     initial = simulate(scramble, scheme.memo_up, scheme.memo_front, scheme.scramble_from_own_orientation)
-    # Reuse the exact corner tracer, without requiring any edge buffer or
-    # applying the virtual edge memo parity swap to the physical cube.
-    targets, orientation, cycles, flags, breaks = _trace_category(initial, scheme.corners,
-        CORNER_STICKER_ORDER, CORNER_PIECES, STANDARD_CORNER_PRIORITY, STANDARD_CORNER_STICKER,
-        corner_cycle_break_overrides)
+    parity_swap = bool(edge and scheme.three_style_enabled and _odd_corners(initial))
+    swap = (find_piece_for_sticker(buffer, pieces), scheme.edge_parity_partner or 'UR')
+    # Use the tracer's virtual identities for memo and verification only.
+    # Playback starts on the actual scramble, leaving a physical parity swap for later.
+    trace_state = _memo_swap_edge_identities(initial, *swap) if parity_swap else initial
+    targets, orientation, cycles, flags, breaks = _trace_category(trace_state, cat, order, pieces,
+                                                                  priority, stickers, overrides)
     letters = [target_letter(scheme, target) for target in targets]
-    trace = TraceResult(targets, [], letters, [],
-        [''.join(letters[i:i + 2]) for i in range(0, len(letters), 2)], [],
-        corner_orientation=orientation, corner_cycle_ids=cycles,
-        corner_orientation_target_flags=flags, corner_cycle_breaks=breaks)
-    frame = next(r for r in rotations() if r.stickers[buffer] == 'UFR')
+    trace = TraceResult([], [], [], [], [], [], three_style_parity_applied=parity_swap)
+    for suffix, value in [('targets', targets), ('letters', letters), ('orientation', orientation),
+                          ('cycle_ids', cycles), ('orientation_target_flags', flags), ('cycle_breaks', breaks),
+                          ('pairs', [''.join(letters[i:i+2]) for i in range(0,len(letters),2)])]:
+        setattr(trace, category[:-1] + '_' + suffix, value)
+    frame = next(r for r in rotations() if r.stickers[buffer] == catalog_buffer)
     records, warnings, steps, all_moves, stages = records or {}, [], [], [], []
 
     def resolve_distinct(first, second):
@@ -155,10 +186,10 @@ def build_corner_plan(scramble, scheme, records=None, corner_cycle_break_overrid
         candidates = [selected] + ([builtins[0]] if selected is not builtins[0] else [])
         for candidate in candidates:
             try:
-                moves, effect, reset = _normalized_execution(candidate.alg)
-                if effect != _pair_effect('UFR', a, b):
-                    raise ValueError(message('Wrong corner effect'))
-                result = simplify_moves(frame.moves + moves + inverse_moves(frame.moves))
+                moves, effect, reset = _normalized_execution(candidate.alg, record.executions.get(candidate.id) if record else None)
+                if effect != _pair_effect(catalog_buffer, a, b):
+                    raise ValueError('Incorrect algorithm effect')
+                result = execution_moves(frame.moves + moves + inverse_moves(frame.moves))
                 if apply_moves(SOLVED, result) != _pair_effect(buffer, first, second):
                     raise ValueError(message('Wrong buffer setup'))
                 part = AlgorithmPart(key, candidate.name, candidate.alg, candidate.id, frame.moves, reset)
@@ -188,7 +219,7 @@ def build_corner_plan(scramble, scheme, records=None, corner_cycle_break_overrid
     # Orientation targets are deliberately omitted before pairing. With odd
     # permutation parity, pairing the final permutation target with a twist
     # target would execute a different case and reserve the wrong parity shot.
-    targets = [target for target, orientation_target in zip(trace.corner_targets, flags)
+    targets = [target for target, orientation_target in zip(targets, flags)
                if not orientation_target]
     parity = targets[-1] if len(targets) % 2 else None
     for i in range(0, len(targets) - 1, 2): add_pair(targets[i], targets[i + 1])
@@ -197,20 +228,21 @@ def build_corner_plan(scramble, scheme, records=None, corner_cycle_break_overrid
     # residual orientation alone. No twist algorithms are synthesized.
     expected = corner_shot(SOLVED, buffer, parity) if parity else SOLVED
     reverse = inverse_state(expected)
+    checked = _memo_swap_edge_identities(current, *swap) if parity_swap else current
     delta = dict(SOLVED)
-    for sticker in CORNER_STICKER_ORDER:
+    for sticker in order:
         position = _key(sticker)
-        delta[position] = reverse[_key(current[position])]
-    if not all(_physical_correct(delta, piece, CORNER_STICKER_ORDER) for piece in CORNER_PIECES):
-        raise ValueError(message('The corner target sequence could not be verified.'))
-    twists = tuple(piece for piece, stickers in CORNER_PIECES.items()
+        delta[position] = reverse[_key(checked[position])]
+    if not all(_physical_correct(delta, piece, order) for piece in pieces):
+        raise ValueError(message('The edge target sequence could not be verified.') if edge else message('The corner target sequence could not be verified.'))
+    twists = tuple(piece for piece, stickers in pieces.items()
                    if any(_at(delta, sticker) != sticker for sticker in stickers))
-    if any(_at(current, s) != _at(initial, s) for s in EDGE_STICKER_ORDER + list('ULFRBD')):
-        raise ValueError(message('The corner algorithms unexpectedly changed edges or centers.'))
+    if any(_at(current, s) != _at(initial, s) for s in (CORNER_STICKER_ORDER if edge else EDGE_STICKER_ORDER) + list('ULFRBD')):
+        raise ValueError(message('The edge algorithms unexpectedly changed corners or centers.') if edge else message('The corner algorithms unexpectedly changed edges or centers.'))
     moves = tuple(all_moves)
     algorithm = Algorithm(' '.join(moves), moves, tuple(stages))
     return CornerPlan(scramble.strip(), scheme.name, snapshot, buffer, trace, initial, current,
-                      tuple(steps), algorithm, parity, tuple(dict.fromkeys(warnings)), twists)
+                      tuple(steps), algorithm, parity, tuple(dict.fromkeys(warnings)), twists, category)
 
 
 def edge_parity_pair(scheme):
@@ -224,7 +256,7 @@ def edge_parity_pair(scheme):
 def walkthrough_initial(plan, edge_view='scrambled'):
     """A display-only state; never modify the scramble or the saved scheme."""
     initial = dict(plan.initial)
-    if edge_view == 'solved':
+    if plan.category == 'corners' and edge_view == 'solved':
         for position, home in SOLVED.items():
             if len(home) == 2: initial[position] = home
         scheme = LetterScheme.from_dict(plan.scheme_name, plan.scheme_snapshot)

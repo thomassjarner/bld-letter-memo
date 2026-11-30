@@ -8,9 +8,9 @@ import time
 import flet as ft
 import flet.canvas as cv
 
-from core.algorithms import Algorithm, Stage, algorithm_states, changed_stickers, normalized_state, parse_algorithm, simplified_algorithm
+from core.algorithms import Algorithm, Stage, algorithm_states, changed_stickers, normalized_state, parse_algorithm, simplified_algorithm, staged_execution
 from core.algorithm_playback import playback_steps
-from core.commutator_playback import align_notation, commutator_study
+from core.commutator_playback import align_notation, commutator_study, component_execution
 from core.tracer import _key, _solved
 from ui.components.cube_projection import project_cube
 from ui.components.cube_painter import CubePainter
@@ -212,22 +212,29 @@ class AlgorithmCube(ft.Column):
 
     def _set_playback_algorithm(self):
         self.stop(update=False)
-        base = self.original_algorithm if self.structure_switch.value or self._preserve_stages else simplified_algorithm(self.original_algorithm)
+        base = (self.original_algorithm if self._preserve_stages else
+                staged_execution(self.original_algorithm) if self.structure_switch.value and not self.component_mode else
+                simplified_algorithm(self.original_algorithm))
         parents = base.stages if self._preserve_stages else (Stage(message('Algorithm'), 0, len(base.moves)),)
         self._notation_views, self._components = [], []
         moves, stages = [], []
         for parent in parents:
             study = self._studies.get(parent.label)
-            local = study.moves if self.component_mode and study else base.moves[parent.start:parent.end]
+            local = base.moves[parent.start:parent.end]
             start = len(moves) if self.component_mode else parent.start
+            if self.component_mode and study:
+                local, tracking, components = component_execution(study, simplified_algorithm(
+                    Algorithm(base.source, local, ())).moves)
+            else:
+                tracking = align_notation(study, local)
+                components = (Stage(message('Algorithm'), 0, len(local)),)
             if self.component_mode:
                 moves.extend(local)
                 stages.append(Stage(parent.label, start, len(moves)))
             view_index = len(self._notation_views)
             self._notation_views.append(dict(label=parent.label, start=start, end=start + len(local),
-                                            study=study, tracking=align_notation(study, local)))
+                                            study=study, tracking=tracking, components=components))
             if self.component_mode:
-                components = study.components if study else (Stage(message('Algorithm'), 0, len(local)),)
                 self._components.extend((Stage(c.label, start + c.start, start + c.end), view_index, i)
                                         for i, c in enumerate(components) if c.end > c.start)
         if self.component_mode:
@@ -395,7 +402,7 @@ class AlgorithmCube(ft.Column):
         completed = self._boundary_component is not None or self._boundary_stage is not None or self.index == len(self.states) - 1
         self.component_status.value = present(message('{0} complete', labels) if completed else labels)
         if self.component_mode and len(owners) == 1 and not completed:
-            component = study.components[next(iter(owners))]
+            component = view['components'][next(iter(owners))]
             self.component_status.value += compose(' · {0}/{1}', local - component.start + 1, component.end - component.start)
         self.notation_text.spans = [ft.TextSpan(present(token.text), style=ft.TextStyle(
             weight=ft.FontWeight.BOLD if token.reference in refs else ft.FontWeight.NORMAL,

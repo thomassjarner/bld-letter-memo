@@ -1,9 +1,9 @@
 from core.messages import message, compose, join_text, error_message
 from ui.language import present, tr
 import flet as ft
-from ui.theme_colors import ThemeAwarePage, show_themed_dialog
+from ui.theme_colors import ThemeAwarePage
+from ui.components.cycle_break_picker import open_picker, apply_choice
 
-from core.cube_definitions import CATEGORY_PIECES, CATEGORY_STICKER_ORDER
 from core.tracer import CycleBreakOverride, ScrambleTracer, ScrambleError
 from ui.design import action_button, page_heading, panel, section_title
 
@@ -217,78 +217,15 @@ class ScrambleMemoPage(ThemeAwarePage, ft.Column):
         return None
 
     def _open_cycle_break_picker(self, category: str, break_info):
-        """Open a temporary cycle-break chooser sorted by saved priority."""
         scheme = self.state.active_scheme
-        if scheme is None:
-            return
-        cat = getattr(scheme, category)
-        overrides = self.corner_break_overrides if category == "corners" else self.edge_break_overrides
-        recommended_choice = next((option for option in break_info.options
-                                   if option[0] == break_info.recommended_piece), None)
-
-        def choose(choice: tuple[str, str] | None):
-            if choice is None or choice == recommended_choice:
-                overrides.pop(break_info.break_index, None)
-            else:
-                overrides[break_info.break_index] = choice
-            if self.page is not None:
-                self.page.pop_dialog()
-            scheme = self.state.active_scheme
-            if scheme is not None:
-                self._generate_result(scheme)
-                self._render_result()
-                self.update()
-
-        option_controls = []
-        for piece, preferred in break_info.options:
-            recommended = piece == break_info.recommended_piece
-            stickers = [preferred] + [s for s in CATEGORY_STICKER_ORDER[category]
-                                     if s in CATEGORY_PIECES[category][piece] and s != preferred]
-            buttons = []
-            for sticker in stickers:
-                selected = (piece, sticker) == (break_info.chosen_piece, break_info.chosen_sticker)
-                letter = cat.stickers.get(sticker, "")
-                if not letter or letter == "BUFFER":
-                    letter = "?"
-                suffix = message(' · preferred') if sticker == preferred else ""
-                button = ft.FilledButton if selected else ft.OutlinedButton
-                buttons.append(button(
-                    compose('{0} · {1}{2}', letter, sticker, suffix),
-                    icon=ft.Icons.CHECK if selected else None,
-                    tooltip=message('Use {0} on {1}', sticker, piece),
-                    on_click=lambda e, p=piece, s=sticker: choose((p, s)),
-                ))
-            option_controls.append(ft.Column([
-                ft.Text(present(compose('{0}', piece) + (message(' · priority piece') if recommended else '')),
-                        size=12, weight=ft.FontWeight.BOLD, color=ft.Colors.ON_SURFACE),
-                ft.Row(buttons, spacing=6, run_spacing=6, wrap=True),
-            ], spacing=4))
-        option_controls.append(ft.Divider())
-        option_controls.append(
-            ft.TextButton(
-                tr('Reset to priority'),
-                icon=ft.Icons.RESTART_ALT,
-                on_click=lambda e: choose(None),
-            )
-        )
-        dialog = ft.AlertDialog(
-            title=ft.Text(tr('Temporary {0} cycle break', message(category[:-1])), color=ft.Colors.ON_SURFACE),
-            content=ft.Column(
-                [
-                    ft.Text(
-                        tr('Choose any sticker on an available piece. Preferred marks your saved sticker. Pieces follow your priority order; this choice only affects this scramble.'),
-                        size=12,
-                        color=ft.Colors.ON_SURFACE_VARIANT,
-                    ),
-                    *option_controls,
-                ],
-                tight=True,
-                width=460,
-                scroll=ft.ScrollMode.AUTO,
-            ),
-        )
-        if self.page is not None:
-            show_themed_dialog(self.page, dialog, self.state.data.dark_mode, self.state.data.light_theme)
+        if scheme is None: return
+        overrides = self.corner_break_overrides if category == 'corners' else self.edge_break_overrides
+        def choose(choice):
+            apply_choice(overrides, break_info, choice)
+            self._generate_result(scheme)
+            self._render_result()
+            self.update()
+        return open_picker(self.page, self.state, scheme, category, break_info, choose)
 
     def _memo_control(self, category, letters, pairs, orientation, cycle_ids, orientation_flags, cycle_breaks):
         if not letters and not orientation:

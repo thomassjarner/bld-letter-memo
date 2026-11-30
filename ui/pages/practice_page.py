@@ -33,7 +33,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
         return self.data
 
     open_memo_callback = None
-    open_corner_walkthrough_callback = None
+    open_analysis_callback = None
     open_timer_callback = None
     open_practice_callback = None
 
@@ -133,9 +133,9 @@ class PracticePage(ThemeAwarePage, ft.Column):
             disabled=not self.current_scramble or bool(self._scramble_error),
             on_click=lambda e: self._open_current_memo())
         self.corner_walkthrough_button = ft.IconButton(feature_icon('walkthrough', 20),
-            tooltip=tr('3-style corner analysis · current scramble'), width=32, height=32, padding=4,
+            tooltip=tr('3-style analysis · current scramble'), width=32, height=32, padding=4,
             disabled=not self.current_scramble or bool(self._scramble_error),
-            on_click=lambda e: self._open_corner_walkthrough(self.current_scramble))
+            on_click=lambda e: self._open_analysis(self.current_scramble))
         for button in (self.previous_scramble_button, self.new_scramble_button):
             button.width = button.height = 32
             button.padding = 4
@@ -153,8 +153,8 @@ class PracticePage(ThemeAwarePage, ft.Column):
             on_click=self._take_last_to_memo, disabled=True,
         )
         self.corner_analysis_button = ft.OutlinedButton(
-            tr('3-style corner analysis'), icon=feature_icon('walkthrough', 18),
-            tooltip=tr('3-style corner analysis · last solve'),
+            tr('3-style analysis'), icon=feature_icon('walkthrough', 18),
+            tooltip=tr('3-style analysis · last solve'),
             on_click=self._take_last_to_corner_analysis, disabled=True)
         for button in (self.success_button, self.plus2_button, self.dnf_button, self.memo_button, self.corner_analysis_button):
             button.style = ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=10, vertical=9))
@@ -823,11 +823,15 @@ class PracticePage(ThemeAwarePage, ft.Column):
         if self.last_solve_index is None: return
         solves = self.state.data.practice_solves
         if 0 <= self.last_solve_index < len(solves):
-            self._open_corner_walkthrough(solves[self.last_solve_index].scramble)
+            solve = solves[self.last_solve_index]
+            self._open_analysis(solve.scramble)
 
-    def _open_corner_walkthrough(self, scramble: str):
-        if not self.running and not self.holding_space and scramble and self.open_corner_walkthrough_callback:
-            self.open_corner_walkthrough_callback(scramble)
+    def _open_analysis(self, scramble: str):
+        if self.running or self.holding_space or not scramble: return
+        # Focus is part of the permanent session ID, including for old history rows.
+        focus = self.state.practice_session_category(self.state.data.active_practice_session)
+        if self.open_analysis_callback:
+            self.open_analysis_callback(scramble, 'edges' if focus == 'edges' else 'corners')
 
     # ---- statistics/history ---------------------------------------------
 
@@ -905,8 +909,8 @@ class PracticePage(ThemeAwarePage, ft.Column):
                             ft.IconButton(feature_icon('memo', 18), width=32, height=32, padding=4, tooltip=tr('Scramble Memo · saved solve'),
                                           on_click=lambda e, s=solve.scramble: self._open_solve_memo(s)),
                             ft.IconButton(feature_icon('walkthrough', 18), width=32, height=32, padding=4,
-                                          tooltip=tr('3-style corner analysis · saved solve'),
-                                          on_click=lambda e, s=solve.scramble: self._open_corner_walkthrough(s)),
+                                          tooltip=tr('3-style analysis · saved solve'),
+                                          on_click=lambda e, s=solve: self._open_analysis(s.scramble)),
                             ft.IconButton(ft.Icons.DELETE_OUTLINE, icon_size=17, width=32, height=32, padding=4, tooltip=tr('Delete solve'),
                                           on_click=lambda e, i=idx: self._delete_solve(i)),
                         ], spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER),

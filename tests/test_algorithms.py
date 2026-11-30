@@ -32,7 +32,7 @@ def test_commutators_conjugates_repeats_inverse_and_stage_boundaries():
     assert [s.label for s in alg.stages] == ['Setup', 'A', 'B', 'Undo A', 'Undo B', 'Undo setup']
     assert [(s.start, s.end) for s in alg.stages] == [(0, 1), (1, 2), (2, 5), (5, 6), (6, 9), (9, 10)]
     repeated = parse_algorithm("(R U)3' // inverse group\nR2'")
-    assert repeated.moves == inverse_moves(('R', 'U') * 3) + ('R2',)
+    assert repeated.moves == inverse_moves(('R', 'U') * 3) + ("R2'",)
     assert normalized_state(parse_algorithm('x y z')) == _solved()
     assert final(alg.expanded + ' ' + ' '.join(inverse_moves(alg.moves))) == _solved()
 

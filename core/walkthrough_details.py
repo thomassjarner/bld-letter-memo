@@ -1,7 +1,7 @@
 """Execution-equivalent notation and compact statistics for walkthrough cards."""
 from functools import lru_cache
 
-from core.algorithms import parse_algorithm
+from core.algorithms import is_half_turn, parse_algorithm
 from core.commutator_finder import execution_signature, find_commutator, has_commutator_structure
 
 
@@ -35,4 +35,4 @@ def _recover(source):
 
 def move_statistics(moves):
     turns = tuple(move for move in moves if move[0] not in 'xyz')
-    return len(turns), sum(2 if move.endswith('2') else 1 for move in turns), len(moves) - len(turns)
+    return len(turns), sum(2 if is_half_turn(move) else 1 for move in turns), len(moves) - len(turns)
