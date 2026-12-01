@@ -219,13 +219,16 @@ class CaseAlgorithm:
     id: str
     name: str
     alg: str
+    final_moves: str = ""
 
     def to_dict(self):
-        return {"id": self.id, "name": self.name, "alg": self.alg}
+        return {"id": self.id, "name": self.name, "alg": self.alg,
+                **({"final_moves": self.final_moves} if self.final_moves else {})}
 
     @staticmethod
     def from_dict(d):
-        return CaseAlgorithm(str(d.get("id", "")), str(d.get("name", "Personal alg")), str(d.get("alg", "")))
+        return CaseAlgorithm(str(d.get("id", "")), str(d.get("name", "Personal alg")), str(d.get("alg", "")),
+                             d.get("final_moves") if isinstance(d.get("final_moves"),str) else "")
 
 
 @dataclass
@@ -234,9 +237,11 @@ class PlaygroundAlgorithm:
     name: str
     alg: str
     notes: str = ""
+    final_moves: str = ""
 
     def to_dict(self):
-        return {"id": self.id, "name": self.name, "alg": self.alg, "notes": self.notes}
+        return {"id": self.id, "name": self.name, "alg": self.alg, "notes": self.notes,
+                **({"final_moves": self.final_moves} if self.final_moves else {})}
 
     @staticmethod
     def load_many(raw):
@@ -249,7 +254,8 @@ class PlaygroundAlgorithm:
                 while identifier in seen: identifier += '-'
             seen.add(identifier)
             result.append(PlaygroundAlgorithm(identifier, str(item.get('name', 'Untitled alg')),
-                str(item.get('alg', '')), str(item.get('notes', ''))))
+                str(item.get('alg', '')), str(item.get('notes', '')),
+                item.get('final_moves') if isinstance(item.get('final_moves'),str) else ''))
         return result
 
 

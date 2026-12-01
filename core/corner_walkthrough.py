@@ -5,8 +5,8 @@ from copy import deepcopy
 from dataclasses import dataclass
 from functools import lru_cache
 
-from core.algorithms import Algorithm, Stage, apply_move, inverse_moves, inverse_state, execution_moves, performance_algorithm
-from core.corner_algorithms import builtin_algorithms
+from core.algorithms import Algorithm, Stage, apply_move, inverse_moves, inverse_state, execution_moves, performance_algorithm, simplified_algorithm
+from core.corner_algorithms import builtin_algorithms, variant_source
 from core.cube_definitions import CORNER_PIECES, CORNER_STICKER_ORDER, EDGE_PIECES, EDGE_STICKER_ORDER, find_piece_for_sticker
 from core.tracer import (TraceResult, STANDARD_EDGE_PRIORITY, STANDARD_EDGE_STICKER, STANDARD_CORNER_PRIORITY, STANDARD_CORNER_STICKER,
                          _at, _key, _memo_swap_edge_identities, _physical_correct, _solved, _trace_category, simulate)
@@ -76,7 +76,7 @@ def _normalized_execution(source, performance=None):
     centers = tuple(_at(end, face) for face in 'ULFRBD')
     frame = next(r for r in rotations() if tuple(_at(r.state, f) for f in 'ULFRBD') == centers)
     reset = inverse_moves(frame.moves)
-    moves = execution_moves(algorithm.moves + reset)
+    moves = execution_moves(simplified_algorithm(algorithm).moves + reset)
     return moves, apply_moves(end, reset), reset
 
 
@@ -186,7 +186,7 @@ def build_plan(scramble, scheme, records=None, category='corners', overrides=Non
         candidates = [selected] + ([builtins[0]] if selected is not builtins[0] else [])
         for candidate in candidates:
             try:
-                moves, effect, reset = _normalized_execution(candidate.alg, record.executions.get(candidate.id) if record else None)
+                moves, effect, reset = _normalized_execution(variant_source(candidate), record.executions.get(candidate.id) if record else None)
                 if effect != _pair_effect(catalog_buffer, a, b):
                     raise ValueError('Incorrect algorithm effect')
                 result = execution_moves(frame.moves + moves + inverse_moves(frame.moves))

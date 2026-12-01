@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- In 3-style cases, Final Alg and full cube playback now follow the selected algorithm’s listed moves. The notation tracker follows that execution, including slice turns formed across a commutator boundary. Components mode still separates the written parts for study.
+
 ## 2.61.0
 
 - Open 3-style analysis from any timer scramble or solve. Switch between corner and edge walkthroughs without re-entering the scramble; focused sessions open on their own piece type.

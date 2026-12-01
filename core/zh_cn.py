@@ -1,6 +1,7 @@
 """Simplified Chinese interface copy. Braced fields are opaque application data."""
 
 MESSAGES = {
+    'Final alg and commutator describe different executions.': '最终公式和交换子的转动顺序不一致。',
     'Change cycle break: {0} · {1}': '更改小循环起手位：{0} · {1}',
     '3-style analysis': '3-style 分析',
     '3-style analysis · current scramble': '3-style 分析 · 当前打乱',

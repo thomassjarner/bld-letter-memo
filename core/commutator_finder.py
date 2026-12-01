@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 import time
 
-from core.algorithms import is_half_turn, _Parser, _expand, algorithm_states, inverse_moves, move_spec, parse_algorithm, simplify_moves
+from core.algorithms import execution_signature, is_half_turn, _Parser, _expand, algorithm_states, inverse_moves, move_spec, parse_algorithm, simplify_moves
 from core.legacy_corner_algorithms import ALL_SUBMISSIONS
 
 BASES = ('R', 'L', 'M', 'Rw', 'Lw', 'x', 'U', 'D', 'E', 'Uw', 'Dw', 'y', 'F', 'B', 'S', 'Fw', 'Bw', 'z')
@@ -20,18 +20,6 @@ MOVES = tuple(base + suffix for base in BASES for suffix in ('', "'", '2'))
 class CommutatorResult:
     expression: str
     method: str
-
-
-def execution_signature(moves):
-    """Consecutive same-axis turns as exact three-layer rotation vectors."""
-    groups = []
-    for move in moves:
-        axis, layers, quarter = move_spec(move)
-        vector = tuple(quarter % 4 if layer in layers else 0 for layer in (-1, 0, 1))
-        if groups and groups[-1][0] == axis:
-            vector = tuple((a + b) % 4 for a, b in zip(groups.pop()[1], vector))
-        if any(vector): groups.append((axis, vector))
-    return tuple(groups)
 
 
 @lru_cache(maxsize=1)

@@ -472,11 +472,13 @@ Undo A, Undo B and Undo setup. Nested setups are separate components too.
 turns stay within their component. This works in corner cases, Playground,
 Commutator Lesson and Scramble walkthrough.
 
-**Full alg** uses normal playback. Component mode follows the written notation,
-so turns that combine at component boundaries in normal playback remain
-separate for study. The move counter follows the selected view. Switching modes
-restarts the current algorithm. Both views finish at the same cube state and
-retain the saved algorithm source.
+**Full alg** plays the moves shown in **Final alg**, in order. For a BLDDB
+alternative, these follow the listed execution. For example, in UF → BD → RF,
+the final three moves are `U M' U'`. The notation tracker highlights both parts
+of the commutator that contribute to `M'`. **Components** separates the
+corresponding `L` and `Lw'` so you can pause between Undo B and Undo setup.
+The move counter follows the selected view. Switching modes restarts the
+current algorithm; both views reach the same cube state.
 
 If a raw algorithm has a recoverable commutator, its verified notation is used.
 An unavailable form is kept as moves; another algorithm for the same case is

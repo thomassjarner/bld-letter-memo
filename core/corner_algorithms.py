@@ -12,7 +12,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
-from core.algorithms import parse_algorithm
+from core.algorithms import Algorithm, linked_execution, parse_algorithm
 from core.three_style import cases, family, family_name
 
 
@@ -46,13 +46,29 @@ class BuiltinAlgorithm:
         return message(label, self.raw_alg, self.source_count)
 
     @cached_property
+    def execution(self):
+        # The importer verifies that the two spellings have the same layer
+        # rotations. BLDDB's move column records the actual finger sequence.
+        written = parse_algorithm(self.raw_alg)
+        return Algorithm(self.alg, written.moves, written.stages, explicit_moves=True)
+
+    @property
     def moves(self):
-        return parse_algorithm(self.alg).moves
+        return self.execution.moves
 
     @property
     def source_url(self):
         kind = 'edge' if self.position.startswith('UF-') else 'corner'
         return f'https://v2.blddb.net/{kind}?position={self.position}&mode=manmade'
+
+
+def variant_source(variant):
+    """Keep the supplied commutator and its chosen execution together."""
+    if isinstance(variant, BuiltinAlgorithm): return variant.execution
+    if getattr(variant, 'final_moves', ''):
+        try: return linked_execution(variant.alg, variant.final_moves)
+        except ValueError: pass  # An invalid imported override cannot replace the underlying algorithm.
+    return variant.alg
 
 
 @lru_cache(maxsize=2)

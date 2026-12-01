@@ -6,7 +6,7 @@ import random
 
 from core.algorithms import inverse_moves, inverse_state, parse_algorithm, simplify_moves
 from core.commutator_finder import execution_signature, find_commutator, has_commutator_structure
-from core.corner_algorithms import builtin_algorithms
+from core.corner_algorithms import builtin_algorithms, variant_source
 from core.corner_cases import SUBSETS
 from core import three_style
 from core.corner_walkthrough import _normalized_execution, apply_moves
@@ -82,7 +82,7 @@ def make_card(case_id, scheme, records, rng=None):
     warning = ''
     for candidate in (selected, builtins[0]):
         try:
-            moves, effect, reset = _normalized_execution(candidate.alg, record.executions.get(candidate.id) if record else None)
+            moves, effect, reset = _normalized_execution(variant_source(candidate), record.executions.get(candidate.id) if record else None)
             if three_style.family(kind).identify_case_state(effect) != case.id:
                 raise ValueError(message('Wrong case'))
             break

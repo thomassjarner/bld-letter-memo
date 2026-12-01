@@ -5,7 +5,7 @@ import asyncio
 
 import flet as ft
 
-from core.algorithms import execution_moves, unsigned_half, performance_algorithm, parse_algorithm, simplified_algorithm, simplify_moves
+from core.algorithms import Algorithm, execution_moves, unsigned_half, performance_algorithm, parse_algorithm, simplified_algorithm, simplify_moves
 from core.commutator_finder import find_commutator, has_commutator_structure
 from ui.commutator_editing import (CommutatorEditor, constrain_selection, contains_square_bracket, empty_commutator,
                                    index_to_utf16, utf16_to_index)
@@ -20,6 +20,7 @@ class AlgorithmConverter(ft.Column):
         self.spacing = 8
         self._revision = 0
         self._source = ''
+        self._linked_algorithm = None
         self._direction_base = self._direction_moves = None
         self._direction_notation = ''
         self._has_directions = False
@@ -172,7 +173,9 @@ class AlgorithmConverter(ft.Column):
         self.cancel_pending()
         self._needs_reverse = False
         self.incomplete = False
-        self._source = source or ''
+        supplied = source if isinstance(source, Algorithm) else None
+        self._source = supplied.source if supplied else source or ''
+        self._linked_algorithm = supplied
         self._direction_base = self._source if track_directions else None
         self._has_directions = bool(performance)
         self.direction_only = False
@@ -184,7 +187,7 @@ class AlgorithmConverter(ft.Column):
             self.status.value = tr('Paste in either field; the other updates automatically.')
         else:
             try:
-                self.algorithm = parse_algorithm(self._source)
+                self.algorithm = supplied or parse_algorithm(self._source)
                 self.final_alg.value = simplified_algorithm(self.algorithm).expanded
                 self.last_input = 'commutator' if contains_square_bracket(self._source) or has_commutator_structure(self._source) else 'final'
                 if self.last_input == 'commutator':
@@ -199,11 +202,12 @@ class AlgorithmConverter(ft.Column):
                 self.final_alg.error_text = present(error_message(ex))
                 self.status.value = tr('Edit the algorithm to preview it.')
         self._direction_notation = self.commutator.value or ''
-        self._direction_moves = execution_moves(self.algorithm.moves) if track_directions and self.algorithm is not None else None
+        self._direction_moves = simplified_algorithm(self.algorithm).moves if track_directions and self.algorithm is not None else None
         if performance and self.algorithm is not None:
-            self.algorithm = performance_algorithm(self.algorithm, performance)
+            base = self.algorithm
+            self.algorithm = performance_algorithm(base, performance)
             self.final_alg.value = simplified_algorithm(self.algorithm).expanded
-            self.direction_only = self.final_alg.value == performance
+            self.direction_only = self.algorithm is not base or self.final_alg.value == performance
         self._snapshots()
         self._publish(notify)
 
@@ -238,7 +242,7 @@ class AlgorithmConverter(ft.Column):
                 self.direction_only = True
                 self._has_directions = raw != usual
                 self._source, self.last_input = self._direction_base, 'final'
-                self.algorithm = performance_algorithm(self._source, ' '.join(raw))
+                self.algorithm = performance_algorithm(self._linked_algorithm or self._source, ' '.join(raw))
                 self.commutator.error_text = self.final_alg.error_text = None
                 self.final_alg.value = source
                 self._set_commutator(self._direction_notation)
@@ -263,12 +267,23 @@ class AlgorithmConverter(ft.Column):
                 self.status.value = tr('Paste in either field; the other updates automatically.')
             else:
                 algorithm = parse_algorithm(source)
+                if (direction == 'commutator' and self._linked_algorithm is not None
+                        and algorithm.moves == parse_algorithm(self._linked_algorithm.source).moves):
+                    # Keeping or reformatting the same commutator keeps its supplied execution.
+                    algorithm = Algorithm(source, self._linked_algorithm.moves, self._linked_algorithm.stages, explicit_moves=True)
                 if direction == 'commutator' and not contains_square_bracket(source) and not has_commutator_structure(source):
                     raise ValueError(message('Use [A, B] or [setup: [A, B]], or put plain moves in Final alg.'))
                 self.algorithm = algorithm
                 if direction == 'commutator':
                     output.value = simplified_algorithm(algorithm).expanded
                     self._set_status(True)
+                elif (self._linked_algorithm is not None and
+                      algorithm.moves == simplified_algorithm(self._linked_algorithm).moves):
+                    # The normal spelling already has verified notation, even when
+                    # a commutator finder would pick another valid representation.
+                    self.algorithm = self._linked_algorithm
+                    self._set_commutator(self._direction_notation)
+                    self._set_status(bool(self._direction_notation))
                 elif debounce and self._page() is not None:
                     self.pending = True
                     self._needs_reverse = True

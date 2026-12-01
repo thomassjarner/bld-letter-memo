@@ -7,7 +7,7 @@ import flet as ft
 
 from core.algorithms import Algorithm, performance_algorithm, inverse_state, normalized_state, parse_algorithm, simplified_algorithm
 from core.algorithm_analysis import analyze_algorithm
-from core.corner_algorithms import (QUALITY_NOTICE, builtin_algorithms, display_builtin_algorithms,
+from core.corner_algorithms import (QUALITY_NOTICE, variant_source, builtin_algorithms, display_builtin_algorithms,
                                     catalog_metadata, case_source_url)
 from core import three_style
 from core.corner_cases import BASE_ALG, corner_cases, identify_case
@@ -399,18 +399,22 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
     def _remember_tile(self, name, e):
         setattr(self, name, e.data is True or str(e.data).lower() == 'true')
 
-    def _variant(self):
+    def _selected_variant(self):
         case, record = self.cases[self.selected_case], self.record()
         algorithm = next((a for a in record.algorithms if a.id == self.selected_algorithm), None)
         if algorithm is None:
             builtins = builtin_algorithms(case.id)
             algorithm = next((a for a in builtins if a.id == self.selected_algorithm), builtins[0])
+        return algorithm
+
+    def _variant(self):
+        algorithm = self._selected_variant()
         return algorithm.name, algorithm.alg
 
     def _save_directions(self, source, moves):
         if self.mode != 'library' or source != self._variant()[1]: return False
-        variant = self.selected_algorithm or builtin_algorithms(self.selected_case)[0].id
-        return self.state.set_execution_directions(self.selected_case, variant, source, moves)
+        variant = self._selected_variant()
+        return self.state.set_execution_directions(self.selected_case, variant.id, variant_source(variant), moves)
 
     def _load_viewer(self, source, initial, targets=(), identity=None):
         algorithm = source if isinstance(source, Algorithm) else parse_algorithm(source)
@@ -432,15 +436,17 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         personal = next((a for a in record.algorithms if a.id == self.selected_algorithm), None)
         if personal is None and not any(a.id == self.selected_algorithm for a in builtins):
             self.selected_algorithm = ''
-        name, source = self._variant()
+        selected = self._selected_variant()
+        name, source = selected.name, selected.alg
+        linked = variant_source(selected)
         directions = record.executions.get(self.selected_algorithm or builtins[0].id)
-        editor_key = (case.id, self.selected_algorithm, source)
+        editor_key = (case.id, self.selected_algorithm, source, getattr(selected, 'final_moves', ''))
         changed_variant = editor_key != self._editor_key
         if not changed_variant:
             self.case_converter.sync(notify=False)
         try:
             preview = (self.case_converter.algorithm if not changed_variant and self.case_converter.algorithm is not None
-                       else performance_algorithm(source, directions))
+                       else performance_algorithm(linked, directions))
             if self._loaded_key != (preview.source, case.id, preview.moves):
                 if three_style.for_case(case.id).identify_case(preview) != case.id:
                     raise ValueError(message('Saved algorithm solves another case. Edit it before using it.'))
@@ -448,11 +454,11 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
                                   (case.first, case.second), case.id)
         except ValueError as ex:
             self.error.value = present(error_message(ex) + message(' Showing the most-popular BLDDB algorithm.'))
-            self._load_viewer(builtins[0].alg, inverse_state(normalized_state(parse_algorithm(case.starter))),
+            self._load_viewer(builtins[0].execution, inverse_state(normalized_state(parse_algorithm(case.starter))),
                               (case.first, case.second), case.id)
         self._editor_base = source, name if personal else tr('My alg')
         if changed_variant:
-            self.case_converter.load(source, performance=directions, track_directions=True)
+            self.case_converter.load(linked, performance=directions, track_directions=True)
             self.name_field.value = self._editor_base[1]
             self._editor_key = editor_key
         elif not personal and isinstance(self.name_field.value, Message):
@@ -621,7 +627,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
                 self._update()
                 return
             self.selected_algorithm = self.state.save_case_algorithm(self.selected_case,
-                self.name_field.value or '', self.case_converter.source,
+                self.name_field.value or '', self.case_converter.algorithm,
                 self.selected_algorithm if update else None)
             self.error.value, self.notice.value = '', tr('Algorithm saved and set as preferred.')
             self._render_library()
@@ -763,7 +769,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             algorithm_text,
         ]
         try:
-            algorithm = performance_algorithm(selected.alg, record.executions.get(selected.id) if record else None)
+            algorithm = performance_algorithm(variant_source(selected), record.executions.get(selected.id) if record else None)
             if three_style.for_case(case.id).identify_case(algorithm) != case.id:
                 raise ValueError(message('The saved algorithm does not solve this case.'))
             moves = simplified_algorithm(algorithm).expanded
@@ -819,9 +825,9 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         saved = next((a for a in self.state.data.playground_algorithms if a.id == identifier), None)
         if saved is None: return
         self.selected_playground = identifier
-        self._loaded_playground_record = (saved.id, saved.name, saved.alg, saved.notes)
+        self._loaded_playground_record = (saved.id, saved.name, saved.alg, saved.notes, saved.final_moves)
         self.playground_name.value, self.playground_notes.value = saved.name, saved.notes
-        self.playground_converter.load(saved.alg)
+        self.playground_converter.load(variant_source(saved))
         self._playground_analysis_source = None
         self.error.value = self.notice.value = ''
         self._render_explorer()
@@ -834,11 +840,11 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             if self.playground_converter.algorithm is None:
                 raise ValueError(message('Enter a valid algorithm before saving.'))
             self.selected_playground = self.state.save_playground_algorithm(self.playground_name.value or '',
-                self.playground_converter.source, self.playground_notes.value or '',
+                self.playground_converter.algorithm, self.playground_notes.value or '',
                 None if as_new else self.selected_playground)
             saved = next(a for a in self.state.data.playground_algorithms if a.id == self.selected_playground)
             self.playground_name.value = saved.name
-            self._loaded_playground_record = (saved.id, saved.name, saved.alg, saved.notes)
+            self._loaded_playground_record = (saved.id, saved.name, saved.alg, saved.notes, saved.final_moves)
             self.error.value, self.notice.value = '', tr('Playground algorithm saved.')
             self._refresh_playground_saved()
             self._update_playground_analysis(update=False)
@@ -854,13 +860,14 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self._update()
 
     def _open_playground_draft(self, e=None):
-        source = self.case_converter.final_alg.value if self.case_converter.direction_only else self.case_converter.source
+        self.case_converter.sync(notify=False)
+        source = self.case_converter.algorithm or self.case_converter.source
         self._set_mode('explorer')
         self._new_playground(source)
 
     def _open_identified(self, e=None):
         if self._identified:
-            source = self.playground_converter.source
+            source = self.playground_converter.algorithm or self.playground_converter.source
             name = self.playground_name.value or message('My alg')
             self._open_matching_case()
             self.case_converter.load(source)
@@ -1198,10 +1205,10 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         elif self.mode == 'trainer': self._render_trainer()
         else:
             record = next((a for a in self.state.data.playground_algorithms if a.id == self.selected_playground), None)
-            if record is not None and (record.id, record.name, record.alg, record.notes) != self._loaded_playground_record:
-                self._loaded_playground_record = (record.id, record.name, record.alg, record.notes)
+            if record is not None and (record.id, record.name, record.alg, record.notes, record.final_moves) != self._loaded_playground_record:
+                self._loaded_playground_record = (record.id, record.name, record.alg, record.notes, record.final_moves)
                 self.playground_name.value, self.playground_notes.value = record.name, record.notes
-                self.playground_converter.load(record.alg)
+                self.playground_converter.load(variant_source(record))
                 self._playground_analysis_source = None
             self.viewer.scheme = self.scheme
             self.viewer.dark_mode = self.state.data.dark_mode

@@ -400,7 +400,8 @@ class AppState:
 
     def save_case_algorithm(self, key, name, source, algorithm_id=None):
         from uuid import uuid4
-        from core.algorithms import parse_algorithm
+        from core.algorithms import parse_algorithm, storage_fields
+        source, final_moves = storage_fields(source)
         from core import three_style
         kind = three_style.family_name(key)
         family = three_style.family(kind)
@@ -412,19 +413,25 @@ class AppState:
             raise ValueError(message('The algorithm no longer exists. Save it as a new alternative.'))
         record = self.data.corner_case_library.setdefault(key, CornerCaseRecord())
         if existing:
-            if existing.alg != source.strip(): record.executions.pop(existing.id, None)
+            if (existing.alg, existing.final_moves) != (source.strip(), final_moves): record.executions.pop(existing.id, None)
             existing.name, existing.alg = name.strip() or message('Personal alg'), source.strip()
+            existing.final_moves = final_moves
             algorithm = existing
         else:
-            algorithm = CaseAlgorithm(str(uuid4()), name.strip() or message('Personal alg'), source.strip())
+            algorithm = CaseAlgorithm(str(uuid4()), name.strip() or message('Personal alg'), source.strip(), final_moves)
             record.algorithms.append(algorithm)
         record.preferred_algorithm = algorithm.id
         self._save(notify=False)
         return algorithm.id
 
     def set_execution_directions(self, key, variant_id, source, moves):
-        from core.algorithms import parse_algorithm, execution_moves, unsigned_half
-        base = execution_moves(parse_algorithm(source).moves)
+        from core.algorithms import simplified_algorithm, unsigned_half
+        from core.corner_algorithms import builtin_algorithms
+        if isinstance(source, str) and variant_id.startswith('builtin:blddb:'):
+            candidate = next((v for v in builtin_algorithms(key) if v.id == variant_id and v.alg == source), None)
+            if candidate is None: return False
+            source = candidate.execution
+        base = simplified_algorithm(source).moves
         moves = tuple(moves)
         if tuple(map(unsigned_half, moves)) != tuple(map(unsigned_half, base)): return False
         record = self.data.corner_case_library.get(key)
@@ -476,7 +483,8 @@ class AppState:
 
     def save_playground_algorithm(self, name, source, notes='', algorithm_id=None):
         from uuid import uuid4
-        from core.algorithms import parse_algorithm
+        from core.algorithms import parse_algorithm, storage_fields
+        source, final_moves = storage_fields(source)
         parse_algorithm(source)
         existing = next((a for a in self.data.playground_algorithms if a.id == algorithm_id), None)
         if algorithm_id and existing is None:
@@ -486,6 +494,7 @@ class AppState:
             self.data.playground_algorithms.append(existing)
         else:
             existing.name, existing.alg, existing.notes = name.strip() or message('Untitled alg'), source.strip(), notes
+        existing.final_moves = final_moves
         self._save(notify=False)
         return existing.id
 

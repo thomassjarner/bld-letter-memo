@@ -3,7 +3,7 @@ from core.messages import message
 from dataclasses import dataclass
 from functools import lru_cache
 
-from core.algorithms import clean_with_indices, raw_half_directions, unsigned_half, _Parser, inverse_moves, move_spec, parse_algorithm
+from core.algorithms import corresponding_turns, clean_with_indices, raw_half_directions, unsigned_half, _Parser, inverse_moves, parse_algorithm
 from core.commutator_finder import execution_signature, find_commutator
 
 
@@ -134,10 +134,10 @@ def commutator_study(source):
         return None
 
 
-def _clean_tracking(tracked):
+def _clean_tracking(tracked, *, reduce_overlap=False):
     return tuple(TrackedMove(move, frozenset().union(*(tracked[i].references for i in indices)),
                              frozenset().union(*(tracked[i].components for i in indices)))
-                 for move, indices in clean_with_indices(m.move for m in tracked))
+                 for move, indices in clean_with_indices((m.move for m in tracked), reduce_overlap=reduce_overlap))
 
 
 def component_execution(study, final):
@@ -155,33 +155,17 @@ def component_execution(study, final):
     return tuple(moves), tuple(tracking), tuple(components)
 
 
-def _axis_groups(tracked):
-    groups = []
-    for item in tracked:
-        axis, layers, quarter = move_spec(item.move)
-        vector = tuple(quarter % 4 if layer in layers else 0 for layer in (-1, 0, 1))
-        refs, comps = item.references, item.components
-        if groups and groups[-1][0] == axis:
-            _, old, old_refs, old_comps = groups.pop()
-            vector = tuple((a + b) % 4 for a, b in zip(vector, old))
-            refs, comps = refs | old_refs, comps | old_comps
-        if any(vector): groups.append((axis, vector, refs, comps))
-    return groups
-
-
 def align_notation(study, moves):
     """Track exact leaves, or all contributors to a combined same-axis turn."""
     moves = tuple(moves)
     if study is None or execution_signature(study.moves) != execution_signature(moves): return None
     if moves == study.moves: return study.tracked
-    cleaned = _clean_tracking(study.tracked)
-    if tuple(map(unsigned_half, moves)) == tuple(unsigned_half(m.move) for m in cleaned):
-        return tuple(TrackedMove(m, t.references, t.components) for m, t in zip(moves, cleaned))
-    source = _axis_groups(study.tracked)
-    target = _axis_groups(tuple(TrackedMove(m, frozenset((i,))) for i, m in enumerate(moves)))
-    if len(source) != len(target): return None
-    result = [TrackedMove(m) for m in moves]
-    for a, b in zip(source, target):
-        if a[:2] != b[:2]: return None
-        for index in b[2]: result[index] = TrackedMove(moves[index], a[2], a[3])
-    return tuple(result)
+    for overlap in (False, True):
+        cleaned = _clean_tracking(study.tracked, reduce_overlap=overlap)
+        if tuple(map(unsigned_half, moves)) == tuple(unsigned_half(m.move) for m in cleaned):
+            return tuple(TrackedMove(m, t.references, t.components) for m, t in zip(moves, cleaned))
+    mapping = corresponding_turns(tuple(m.move for m in cleaned), moves)
+    if mapping is None: return None
+    return tuple(TrackedMove(move, frozenset().union(*(cleaned[i].references for i in owners)),
+                             frozenset().union(*(cleaned[i].components for i in owners)))
+                 for move, owners in zip(moves, mapping))

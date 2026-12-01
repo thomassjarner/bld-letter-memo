@@ -89,7 +89,7 @@ class CornerWalkthrough(ThemeAwarePage, ft.Column):
 
     def _current_fingerprint(self):
         scheme = self.state.data.schemes.get(self.scheme_name)
-        records = {key: (record.preferred_algorithm, record.executions, [(a.id, a.name, a.alg) for a in record.algorithms])
+        records = {key: (record.preferred_algorithm, record.executions, [(a.id, a.name, a.alg, a.final_moves) for a in record.algorithms])
                    for key, record in self.state.data.corner_case_library.items()
                    if record.preferred_algorithm or record.algorithms or record.executions}
         return json.dumps([self.kind, self.scheme_name, scheme.to_dict() if scheme else None, records],

@@ -224,7 +224,7 @@ class AlgorithmCube(ft.Column):
             start = len(moves) if self.component_mode else parent.start
             if self.component_mode and study:
                 local, tracking, components = component_execution(study, simplified_algorithm(
-                    Algorithm(base.source, local, ())).moves)
+                    Algorithm(base.source, local, (), explicit_moves=True)).moves)
             else:
                 tracking = align_notation(study, local)
                 components = (Stage(message('Algorithm'), 0, len(local)),)

@@ -49,6 +49,18 @@ def move_spec(move):
     return axis, layers, direction * amount
 
 
+def execution_signature(moves):
+    """Consecutive same-axis turns as exact three-layer rotation vectors."""
+    groups = []
+    for move in moves:
+        axis, layers, quarter = move_spec(move)
+        vector = tuple(quarter % 4 if layer in layers else 0 for layer in (-1, 0, 1))
+        if groups and groups[-1][0] == axis:
+            vector = tuple((a + b) % 4 for a, b in zip(groups.pop()[1], vector))
+        if any(vector): groups.append((axis, vector))
+    return tuple(groups)
+
+
 def apply_move(state, move):
     axis, layers, quarter = move_spec(move)
     index = 'xyz'.index(axis)
@@ -68,6 +80,7 @@ class Algorithm:
     source: str
     moves: tuple[str, ...]
     stages: tuple[Stage, ...]
+    explicit_moves: bool = False  # a recorded execution paired with separate study notation
 
     @property
     def expanded(self):
@@ -245,8 +258,29 @@ def wide_pair(first, second):
     return outer[0] + 'w' + suffix
 
 
-def clean_with_indices(moves, *, cancel=True, fold=True):
+@lru_cache(maxsize=2048)
+def _single_gesture(first, second):
+    wide = wide_pair(first, second)
+    if wide: return wide
+    # Taking one layer back off a wide turn leaves the other one moving.
+    # Preserve the physical direction of that layer (e.g. L Lw' = M').
+    wide, single = (first, second) if 'w' in first else (second, first)
+    if 'w' not in wide or 'w' in single: return None
+    axis, layers, q = move_spec(wide)
+    other_axis, other, back = move_spec(single)
+    if axis != other_axis or len(other) != 1 or other[0] not in layers or (q + back) % 4:
+        return None
+    base = wide[0] if other == (0,) else {'x':'M', 'y':'E', 'z':'S'}[axis]
+    if is_half_turn(wide):
+        suffix = "2'" if wide.endswith("2'") and move_spec(base + '2')[2] != q else '2'
+    else:
+        suffix = '' if move_spec(base)[2] == q else "'"
+    return base + suffix
+
+
+def clean_with_indices(moves, *, cancel=True, fold=True, reduce_overlap=False):
     """Return execution tokens plus the source occurrences that produced each."""
+    pair_gesture = _single_gesture if reduce_overlap else wide_pair
     items = [(move, (i,)) for i, move in enumerate(moves)]
     while True:
         result = []
@@ -270,8 +304,8 @@ def clean_with_indices(moves, *, cancel=True, fold=True):
         if not fold: return tuple(result)
         combined = []
         for move, owners in result:
-            wide = wide_pair(combined[-1][0], move) if combined else None
-            if wide: combined[-1] = (wide, combined[-1][1] + owners)
+            gesture = pair_gesture(combined[-1][0], move) if combined else None
+            if gesture: combined[-1] = (gesture, combined[-1][1] + owners)
             else: combined.append((move, owners))
         if not cancel or len(combined) == len(result): return tuple(combined)
         items = combined
@@ -281,17 +315,77 @@ def simplify_moves(moves):
     return tuple(m for m, _ in clean_with_indices(moves, fold=False))
 
 
-def execution_moves(moves):
-    return tuple(m for m, _ in clean_with_indices(moves))
+def execution_moves(moves, *, reduce_overlap=False):
+    return tuple(m for m, _ in clean_with_indices(moves, reduce_overlap=reduce_overlap))
+
+
+def _axis_runs(moves):
+    """Same-axis runs and their surviving occurrence indices (identity runs drop out)."""
+    groups = []
+    for i, move in enumerate(moves):
+        axis, layers, q = move_spec(move)
+        vector = tuple(q % 4 if lay in layers else 0 for lay in (-1, 0, 1))
+        if groups and groups[-1][0] == axis:
+            _, old, indices = groups.pop()
+            vector = tuple((a+b) % 4 for a,b in zip(old,vector))
+            indices.append(i)
+        else:
+            indices = [i]
+        if any(vector): groups.append((axis,vector,indices))
+    return groups
+
+
+def corresponding_turns(source, target):
+    """For each target move, identify the contributing source occurrences.
+
+    Independently match commuting turns that were written in another order.
+    For a rewritten group, track the layers each turn moves. Cancellation
+    on a layer absent from the result still belongs to the combined gesture.
+    """
+    if tuple(map(unsigned_half, source)) == tuple(map(unsigned_half, target)):
+        return tuple((i,) for i in range(len(target)))
+    left,right = _axis_runs(source),_axis_runs(target)
+    if len(left) != len(right): return None
+    result = [()] * len(target)
+    for a,b in zip(left,right):
+        if a[:2] != b[:2]: return None
+        available = list(a[2])
+        for j in b[2]:
+            match = next((i for i in available if unsigned_half(source[i]) == unsigned_half(target[j])), None)
+            if match is not None:
+                result[j] = (match,)
+                available.remove(match)
+        pending = {j: set(move_spec(target[j])[1]) for j in b[2] if not result[j]}
+        if pending:
+            owners = {j: [] for j in pending}
+            for i in available:
+                # e.g. U2 Uw becomes U' E': both turns make U', but only Uw
+                # moves the middle layer. L Lw' -> M' needs both originals.
+                layers = move_spec(source[i])[1]
+                matching = [j for j, lanes in pending.items() if not lanes.isdisjoint(layers)]
+                for j in matching or pending: owners[j].append(i)
+            for j, indices in owners.items():
+                if not indices:
+                    # The execution may itself introduce a counterturn: in
+                    # Rw' = L' x', the rotation needs L' to leave L in place.
+                    coupled = {i for k in pending if not pending[j].isdisjoint(pending[k])
+                               for i in owners[k]}
+                    indices = [i for i in available if i in coupled]
+                result[j] = tuple(indices)
+    return tuple(result)
 
 
 def raw_half_directions(raw, final):
-    """Map half-turn annotations back to their original, unexpanded occurrences."""
+    """Map a half turn's intended direction to occurrences in the written notation."""
     raw = list(raw)
-    cleaned = clean_with_indices(raw)
-    if tuple(unsigned_half(m) for m, _ in cleaned) == tuple(map(unsigned_half, final)):
-        for (move, indices), target in zip(cleaned, final):
-            if move != target and is_half_turn(move):
+    cleaned = clean_with_indices(raw, reduce_overlap=True)
+    base = tuple(m for m,_ in cleaned)
+    mapping = corresponding_turns(final, base)
+    if mapping is not None:
+        for (move, indices), owners in zip(cleaned, mapping):
+            if len(owners) != 1: continue
+            target = final[owners[0]]
+            if is_half_turn(move) and unsigned_half(move) == unsigned_half(target) and move != target:
                 for i in indices:
                     if is_half_turn(raw[i]):
                         positive = unsigned_half(raw[i])
@@ -301,10 +395,10 @@ def raw_half_directions(raw, final):
 
 def staged_execution(alg):
     """Keep the written stages, folding only gestures inside each one."""
-    final = execution_moves(alg.moves)
+    final = simplified_algorithm(alg).moves
     try:
         written = parse_algorithm(alg.source)
-        if tuple(map(unsigned_half, execution_moves(written.moves))) != tuple(map(unsigned_half, final)):
+        if execution_signature(written.moves) != execution_signature(final):
             written = alg  # e.g. an extra orientation reset was added to a recall card
     except ValueError:
         written = alg
@@ -322,22 +416,58 @@ def performance_algorithm(source, saved=None):
     """Overlay an exact per-occurrence direction preference on the original source."""
     alg = parse_algorithm(source) if isinstance(source, str) else source
     if not saved: return alg
-    original = execution_moves(alg.moves)
+    original = simplified_algorithm(alg).moves
     edited = tuple(saved.split())
-    if edited == original or tuple(map(unsigned_half, original)) != tuple(map(unsigned_half, edited)):
-        return alg
-    return Algorithm(alg.source, edited, (Stage(message('Execution'), 0, len(edited)),))
+    if edited == original: return alg
+    if tuple(map(unsigned_half, original)) != tuple(map(unsigned_half, edited)):
+        # A previous release stored directions against the literal expansion.
+        # Move only matching half-turn annotations to the catalog execution;
+        # never replace its other moves, or accept a different algorithm.
+        try:
+            old = execution_moves(parse_algorithm(saved).moves, reduce_overlap=True)
+        except ValueError:
+            return alg
+        mapping = corresponding_turns(old, original)
+        if mapping is None: return alg
+        edited = tuple(old[owners[0]] if is_half_turn(m) and len(owners) == 1
+                       and unsigned_half(old[owners[0]]) == unsigned_half(m) else m
+                       for m, owners in zip(original, mapping))
+        if edited == original: return alg
+    return Algorithm(alg.source, edited, (Stage(message('Execution'), 0, len(edited)),), explicit_moves=True)
 
 
 def simplified_algorithm(algorithm):
     """A clean execution sequence; retain the exact original source text."""
     if isinstance(algorithm, str):
         algorithm = parse_algorithm(algorithm)
-    moves = execution_moves(algorithm.moves)
+    # Preserve a deliberately written sequence (including an outer turn then a
+    # wide turn). When expanding notation alone, combine overlapping layers at
+    # a commutator seam into the resulting single turn.
+    notation = not algorithm.explicit_moves and ('[' in algorithm.source or ':' in algorithm.source)
+    moves = execution_moves(algorithm.moves, reduce_overlap=notation)
     if moves == algorithm.moves:
         return algorithm
     stages = (Stage(message('Execution'), 0, len(moves)),) if moves else ()
-    return Algorithm(algorithm.source, moves, stages)
+    return Algorithm(algorithm.source, moves, stages, explicit_moves=algorithm.explicit_moves)
+
+
+def linked_execution(notation, final):
+    """Keep distinct spellings only when every run turns the same physical layers."""
+    written, actual = parse_algorithm(notation), parse_algorithm(final)
+    if execution_signature(written.moves) != execution_signature(actual.moves):
+        raise ValueError(message('Final alg and commutator describe different executions.'))
+    return Algorithm(written.source, actual.moves, actual.stages, explicit_moves=True)
+
+
+def storage_fields(value):
+    """Existing records need only one string unless the displayed execution differs."""
+    if isinstance(value, str): return value.strip(), ''
+    clean = simplified_algorithm(value)
+    standard = simplified_algorithm(value.source)
+    if standard.moves == clean.moves: return value.source.strip(), ''
+    if execution_signature(standard.moves) != execution_signature(clean.moves):
+        raise ValueError(message('Final alg and commutator describe different executions.'))
+    return value.source.strip(), clean.expanded
 
 
 def normalized_state(algorithm):

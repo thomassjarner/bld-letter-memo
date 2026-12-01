@@ -136,7 +136,7 @@ class CornerTrainer(ThemeAwarePage, ft.Column):
         self.viewer.letter_switch.value = self.viewer.focus_switch.value = False
         self.viewer.scheme = self.session.scheme
         self.viewer.dark_mode = self.state.data.dark_mode
-        self.viewer.load(Algorithm(card.source, card.moves, ()), initial=card.initial,
+        self.viewer.load(Algorithm(card.source, card.moves, (), explicit_moves=True), initial=card.initial,
                          scheme=self.session.scheme, targets=(card.first, card.second), buffer=self.family.BUFFER)
         self._loaded_card = card
 
