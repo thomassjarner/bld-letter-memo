@@ -130,7 +130,7 @@ def test_library_buffer_is_local_and_letter_scheme_changes_do_not_move_case_reco
     repo.data.schemes[another.name] = another
     view.scheme_picker.value = another.name
     view._choose_scheme(SimpleNamespace(control=view.scheme_picker))
-    assert repo.data.active_scheme == 'gold'
+    assert repo.data.active_scheme == another.name
     assert repo.data.schemes['gold'].to_dict() == before
     assert repo.data.corner_case_library[key].notes == 'Fixed case identity'
     assert BUFFER == 'UFR' and repo.data.schemes['gold'].corners.buffer_sticker == 'LUB'

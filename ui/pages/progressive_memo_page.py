@@ -17,6 +17,7 @@ from data.models import ProgressiveMemoAttempt
 from ui.design import panel
 from core.training_statistics import format_time as _format_centiseconds
 from ui.components.activity_tabs import ActivityHeader
+from ui.components.scheme_picker import scheme_picker, sync_picker
 from ui.pages.statistics_page import StatisticsPage
 from ui.theme_colors import ThemeAwarePage, apply_palette
 
@@ -70,11 +71,11 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
 
         self.clock = ft.Text("0.00", size=14, font_family="monospace", color=ft.Colors.ON_SURFACE)
         self.cancel_button = ft.TextButton(tr('Cancel'), on_click=self._cancel)
+        self.scheme_dropdown = scheme_picker(self.state, self._choose_scheme)
         self.activity_header = ActivityHeader(message('Progressive Memo'), self._back,
-            ft.Row([self.clock, self.cancel_button], tight=True, spacing=6), message('Train'), self._select_activity_tab)
+            ft.Row([self.clock, self.cancel_button], tight=True, spacing=6), message('Train'), self._select_activity_tab,
+            scheme=self.scheme_dropdown)
         self.header, self.title_text = self.activity_header.view, self.activity_header.title
-        self.scheme_dropdown = ft.Dropdown(label=tr('Letter scheme'), width=280, dense=True,
-                                          on_select=self._choose_scheme)
         self.display_letters = ft.Text("", size=84, weight=ft.FontWeight.W_600,
                                        font_family="monospace", text_align=ft.TextAlign.CENTER)
         self.recall_field = self._make_recall_field()
@@ -174,7 +175,6 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
             self._layout_wide = wide
             if self.active and self.in_attempt:
                 self._focus(self.phase == "recall")
-        self.scheme_dropdown.width = min(320, max(180, stage_width - 48))
         self.recall_field.width = min(360, max(180, stage_width - 48))
         self.display_letters.size = max(24, min(84, stage_height * 0.24,
                                               (stage_width - 48) / (max(2, len(self.display_letters.value or "")) * 0.65)))
@@ -199,6 +199,7 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
             return
         self.activity_tab = tab
         self.activity_header.select(tab)
+        self.set_viewport(*self._viewport)
         if tab == "stats":
             if self.statistics is None:
                 self.statistics = StatisticsPage(source="memo", data=self.state)
@@ -216,8 +217,7 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
             if update:
                 self._update()
             return
-        self.scheme_dropdown.options = [ft.DropdownOption(name, present(name)) for name in self.state.scheme_names]
-        self.scheme_dropdown.value = self.state.data.active_scheme
+        self._sync_scheme_picker()
         if self.result and not any(item.id == self.result.id for item in self.state.data.progressive_memo_history):
             self.run, self.result = None, None
         if not self.in_attempt:
@@ -234,6 +234,7 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
 
     def _render_stage(self):
         self.presentation = None
+        self._sync_scheme_picker()
         self.activity_header.picker.disabled = self.in_attempt
         self.cancel_button.visible = self.in_attempt
         self.clock.visible = self.phase != "ready"
@@ -252,7 +253,7 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
             self.stage_scroll.controls = [
                 ft.Text(tr('Memo, then recall'), size=24, weight=ft.FontWeight.W_600),
                 ft.Text(tr('Memo each pair, then type the letters from memory. Choose your memo constraints below.'), size=13),
-                self.scheme_dropdown, *info,
+                *info,
                 panel(ft.Column([
                     ft.Text(tr('Constraints'), size=16, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
                     self.allow_memo_navigation, self.show_category_overview,
@@ -330,9 +331,18 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
         self.set_viewport(*self._viewport)
 
     def _choose_scheme(self, e):
+        if self.in_attempt or self.activity_tab != 'train':
+            self._sync_scheme_picker()
+            self._update()
+            return
         self.state.switch_scheme(e.control.value)
         self.error = ""
         self.refresh()
+
+    def _sync_scheme_picker(self):
+        locked = self.in_attempt
+        sync_picker(self.scheme_dropdown, self.state, locked=locked,
+                    snapshot=self.run.plan.scheme_name if locked else None)
 
     def _open_scheme(self, e=None):
         if self.open_scheme_callback:

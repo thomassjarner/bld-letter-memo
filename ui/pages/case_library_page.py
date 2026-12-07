@@ -17,6 +17,7 @@ from ui.components.algorithm_cube import AlgorithmCube
 from ui.components.algorithm_converter import AlgorithmConverter
 from ui.components.corner_walkthrough import CornerWalkthrough
 from ui.components.corner_trainer import CornerTrainer, EdgeTrainer
+from ui.components.scheme_picker import scheme_picker, sync_picker
 from ui.design import panel
 from ui.feature_icons import feature_icon
 from ui.theme_colors import ThemeAwarePage, apply_palette
@@ -104,8 +105,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             on_click=self._clear_filters, style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=5)))
         self.list_summary = ft.Row([self.list_meta, self.clear_filters], height=28, spacing=3)
         self.more_button = ft.TextButton(tr('More cases'), height=32, on_click=self._more)
-        self.scheme_picker = dropdown(label=message('Letter labels'), value=self.label_scheme, width=230,
-                                      height=42, dense=True, on_select=self._choose_scheme)
+        self.scheme_picker = scheme_picker(self.state, self._choose_scheme)
         self.error = ft.Text('', color=ft.Colors.ERROR, size=12)
         self.notice = ft.Text('', color=ft.Colors.PRIMARY, size=12)
         self.case_converter = AlgorithmConverter()
@@ -957,6 +957,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self.piece_picker.selected = [kind]
 
     def _set_mode(self, mode, kind=None):
+        self.label_scheme = self.state.data.active_scheme
         if kind is not None and kind != self.kind:
             self._trainer_return = self._walkthrough_return = False
             self._use_kind(kind)
@@ -995,13 +996,8 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
     def _sync_trainer_scheme(self):
         session = self.trainer.session if self.trainer is not None and self.mode == 'trainer' else None
         locked = session is not None and self.trainer.view == 'recall'
-        names = self.state.scheme_names
-        name = (session.scheme.name if session.scheme else None) if locked else self.label_scheme
-        if locked and session.scheme and name not in names:
-            names = names + [name]
-        self.scheme_picker.options = [ft.DropdownOption(n) for n in names]
-        self.scheme_picker.value = name
-        self.scheme_picker.disabled = locked or not bool(names)
+        sync_picker(self.scheme_picker, self.state, locked=locked,
+                    snapshot=session.scheme.name if locked and session.scheme else None)
 
     def _render_trainer(self):
         if self.trainer is None:
@@ -1015,7 +1011,9 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self._layout()
 
     def open_scramble_analysis(self, scramble, scheme_name=None, kind='corners'):
-        self.label_scheme = scheme_name if scheme_name in self.state.data.schemes else self.state.data.active_scheme
+        if scheme_name is not None:
+            self.state.switch_scheme(scheme_name)
+        self.label_scheme = self.state.data.active_scheme
         self._incoming_walkthrough = scramble
         self._set_mode('walkthrough', kind)
 
@@ -1027,14 +1025,12 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             self._sync_trainer_scheme()
             self._update()
             return
-        self.label_scheme = e.control.value or None
+        self.state.switch_scheme(e.control.value)
         self.refresh()
 
     def _layout(self):
         width, height = self._viewport
         self._sync_trainer_scheme()
-        self.scheme_picker.label = present(message('Scheme') if self.mode == 'walkthrough' else message('Letter labels'))
-        self.scheme_picker.tooltip = (present(message("Uses this scheme's buffer, orientation, letters and cycle-break preferences.") if self.mode == 'walkthrough' else None))
         self.title.size = 20 if width < 760 else 24
         self.section_menu.value = self.mode
         has_picker = self.mode in ('library', 'trainer', 'walkthrough')
@@ -1192,12 +1188,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
 
     def refresh(self, update=True):
         self.viewer.set_simultaneous_moves(self.state.data.simultaneous_moves)
-        names = self.state.scheme_names
-        if self.label_scheme not in names:
-            self.label_scheme = self.state.data.active_scheme if self.state.data.active_scheme in names else (names[0] if names else None)
-        self.scheme_picker.options = [ft.DropdownOption(name) for name in names]
-        self.scheme_picker.value = self.label_scheme
-        self.scheme_picker.disabled = not bool(names)
+        self.label_scheme = self.state.data.active_scheme
         if self.mode == 'overview': self._render_overview()
         elif self.mode == 'library': self._render_library()
         elif self.mode == 'lesson': self._render_lesson()

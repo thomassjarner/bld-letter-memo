@@ -1,6 +1,7 @@
 from core.messages import message, compose, join_text
 from ui.language import present, tr
 import flet as ft
+from ui.components.scheme_picker import scheme_picker, sync_picker
 from ui.theme_colors import ThemeAwarePage, show_themed_dialog
 
 from core.pairs import get_active_pairs
@@ -54,10 +55,12 @@ class LetterPairsPage(ThemeAwarePage, ft.Column):
             visual_density=ft.VisualDensity.COMPACT,
             tooltip=tr('Search within mnemonic words'), value=False, on_change=self._on_search_mode_change
         )
+        self.stats_scheme = scheme_picker(self.state, self._choose_stats_scheme)
+        self._stats_scheme_name = None
         self.scheme_filter = ft.Dropdown(
             width=210, height=42, dense=True,
             value="__all__",
-            label=tr('Letter scheme'),
+            label=tr('Filter by letter scheme'),
             options=[ft.DropdownOption("__all__", tr('All schemes'))],
             on_select=self._on_search_change,
         color=ft.Colors.ON_SURFACE, label_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT), hint_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT))
@@ -704,10 +707,21 @@ class LetterPairsPage(ThemeAwarePage, ft.Column):
             vertical_alignment=ft.CrossAxisAlignment.START,
         )
 
+    def _choose_stats_scheme(self, e):
+        self.state.switch_scheme(e.control.value)
+        # The mounted dictionary also refreshes on state changes.
+        if self._stats_scheme_name != self.state.data.active_scheme:
+            self.refresh()
+        else:
+            sync_picker(self.stats_scheme, self.state)
+
     def _build_stats_view(self):
         scheme = self.state.active_scheme
+        self._stats_scheme_name = self.state.data.active_scheme
+        sync_picker(self.stats_scheme, self.state)
         if scheme is None:
             return ft.Column([
+                self.stats_scheme,
                 ft.Text(tr('Stats'), size=20, weight=ft.FontWeight.BOLD, color=ft.Colors.ON_SURFACE),
                 ft.Text(tr('Create or select a letter scheme to see letter statistics.'), color=ft.Colors.ON_SURFACE_VARIANT),
             ], spacing=10)
@@ -843,7 +857,7 @@ class LetterPairsPage(ThemeAwarePage, ft.Column):
                 section.width = width
             sections = ft.Column([rating_section, length_section], spacing=12)
         return ft.Column([
-            ft.Text(tr('Statistics for {0}.', scheme.name), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+            self.stats_scheme,
             sections,
         ], spacing=12, width=width)
 

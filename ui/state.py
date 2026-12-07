@@ -105,10 +105,12 @@ class AppState:
             self.data.active_scheme = remaining[0] if remaining else None
         self._save()
 
-    def switch_scheme(self, name: str) -> None:
-        if name in self.data.schemes:
-            self.data.active_scheme = name
-            self._save()
+    def switch_scheme(self, name: str) -> bool:
+        if name == self.data.active_scheme or name not in self.data.schemes:
+            return False
+        self.data.active_scheme = name
+        self._save()
+        return True
 
     def _unique_name(self, base: str) -> str:
         if base not in self.data.schemes:

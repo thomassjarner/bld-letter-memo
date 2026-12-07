@@ -118,7 +118,7 @@ def test_mobile_dictionary_filters_have_readable_fields_and_keep_the_list_scroll
         assert show.call_args.args[1] is dialog and dialog.scrollable
         controls=dialog.content.content.controls
         fields=[c for c in controls if isinstance(c,ft.Dropdown)]
-        assert [f.label for f in fields]==['Letter scheme','Status','Sort by rating']
+        assert [f.label for f in fields]==['Filter by letter scheme','Status','Sort by rating']
         assert all(f.width is None for f in fields)
         fields[2].value='highest';fields[2].on_select(SimpleNamespace(control=fields[2]))
         assert pairs.grade_sort.value=='highest' and pairs._word_fields[0].value=='apple'
@@ -162,7 +162,7 @@ def test_memo_identifies_the_active_scheme_and_the_words_button_matches_its_actu
     assert page.root.controls[0].content.first_scheme_field is not None
     scheme=make_gold_scheme();repo.data.schemes[scheme.name]=scheme;repo.data.active_scheme=scheme.name
     memo=click_nav(page,'Scramble Memo');before=deepcopy(repo.data.to_dict())
-    assert scheme.name in memo.scheme_context.value and 'White up / Green front' in memo.scheme_context.value
+    assert memo.scheme_picker.value == scheme.name and 'White up / Green front' in memo.scheme_context.value
     assert not memo.setup_scheme_button.visible and not memo.trace_diagnostics.visible
     memo.scramble.value=GOLD_TESTS[0]['scramble']
     with patch.object(type(memo),'update'):

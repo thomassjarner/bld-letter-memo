@@ -3,6 +3,7 @@ from ui.language import present, tr
 import flet as ft
 from ui.theme_colors import ThemeAwarePage
 from ui.components.cycle_break_picker import open_picker, apply_choice
+from ui.components.scheme_picker import scheme_picker, sync_picker
 
 from core.tracer import CycleBreakOverride, ScrambleTracer, ScrambleError
 from ui.design import action_button, page_heading, panel, section_title
@@ -51,6 +52,7 @@ class ScrambleMemoPage(ThemeAwarePage, ft.Column):
         self.corner_break_overrides: dict[int, CycleBreakOverride] = {}
         self.edge_break_overrides: dict[int, CycleBreakOverride] = {}
         self.last_trace_input_key = None
+        self.scheme_picker = scheme_picker(self.state, self._choose_scheme)
         self.scheme_context = ft.Text('', size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.setup_scheme_button = action_button(message('Set up a letter scheme'), icon=ft.Icons.GRID_VIEW,
             on_click=lambda e: self.open_scheme_callback() if self.open_scheme_callback else None)
@@ -66,7 +68,7 @@ class ScrambleMemoPage(ThemeAwarePage, ft.Column):
         self.controls = [
             page_heading(message('Scramble Memo'), message('Trace a real scramble through your own letter scheme.')),
             panel(ft.Column([
-                self.scheme_context,
+                ft.Row([self.scheme_picker, self.scheme_context], wrap=True, spacing=12, run_spacing=4),
                 self.setup_scheme_button,
                 self.scramble,
                 ft.Row([
@@ -84,6 +86,10 @@ class ScrambleMemoPage(ThemeAwarePage, ft.Column):
             self.trace_diagnostics,
         ]
         self._render_result()
+
+    def _choose_scheme(self, e):
+        self.state.switch_scheme(e.control.value)
+        self.refresh()
 
     def _scheme_signature(self, scheme):
         if scheme is None:
@@ -126,6 +132,7 @@ class ScrambleMemoPage(ThemeAwarePage, ft.Column):
             self.last_result = None
             self.details.value = ""
             self.error.value = ""
+            self._clear_cycle_break_overrides()
         self.last_scheme_signature = signature
         self._render_result()
         if update and self.page is not None:
@@ -142,6 +149,7 @@ class ScrambleMemoPage(ThemeAwarePage, ft.Column):
             self.error.value = ""
             self.last_result = r
             self.last_scheme_signature = self._scheme_signature(scheme)
+            self.last_trace_input_key = ((self.scramble.value or "").strip(), self.last_scheme_signature)
             def joined(values):
                 return " ".join(values) or "—"
 
@@ -298,8 +306,10 @@ class ScrambleMemoPage(ThemeAwarePage, ft.Column):
 
     def _render_result(self):
         scheme = self.state.active_scheme
+        sync_picker(self.scheme_picker, self.state)
+        self.scheme_picker.visible = bool(self.state.scheme_names)
         colors = {'W':message('White'),'Y':message('Yellow'),'G':message('Green'),'B':message('Blue'),'R':message('Red'),'O':message('Orange')}
-        self.scheme_context.value = (present(message('{0} · {1} up / {2} front', scheme.name, colors.get(scheme.memo_up, scheme.memo_up), colors.get(scheme.memo_front, scheme.memo_front)) + (message(' · own orientation') if scheme.scramble_from_own_orientation else '') if scheme else message('Choose a letter scheme to generate memo.')))
+        self.scheme_context.value = (present(message('{0} up / {1} front', colors.get(scheme.memo_up, scheme.memo_up), colors.get(scheme.memo_front, scheme.memo_front)) + (message(' · own orientation') if scheme.scramble_from_own_orientation else '') if scheme else message('Choose a letter scheme to generate memo.')))
         self.setup_scheme_button.visible = scheme is None
         self.error.visible = bool(self.error.value)
         self.trace_diagnostics.visible = bool(self.details.value)

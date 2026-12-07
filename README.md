@@ -389,6 +389,14 @@ workspace so both named analysis actions and the history footer stay reachable.
 
 ## Remembered workspace
 
+Use **Letter scheme** in Blind Timer, Progressive Memo, Scramble Memo, Method
+Library or Letter Pairs → Stats. Changing it selects the same scheme across the
+site. A generated memo or walkthrough updates for the same scramble. On the timer,
+a full-cube scramble stays put; a focused session generates a new scramble if its
+constraints change. While you're timing, memorizing, recalling or doing a 3-style
+recall round, the picker shows the scheme that attempt started with. History and
+dictionary filters only change which records you see.
+
 The active letter scheme, light/dark mode and selected light palette restore
 on reopening this site in the same browser. These preferences are written
 before the larger history/backup snapshots. An older recovery copy no longer

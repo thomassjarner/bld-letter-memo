@@ -307,9 +307,13 @@ class CornerWalkthrough(ThemeAwarePage, ft.Column):
         self.viewer.seek(index)
 
     def refresh(self, scheme_name, *, update=True):
+        switched = self.scheme_name != scheme_name
         self.scheme_name = scheme_name
         self.viewer.dark_mode = self.state.data.dark_mode
         self.viewer.set_simultaneous_moves(self.state.data.simultaneous_moves)
+        if switched and self.plan and (self.scramble.value or '').strip() == self.plan.scramble and scheme_name:
+            self.generate()
+            return
         if self.plan and self._fingerprint != self._current_fingerprint():
             self._clear(message('Scheme or case algorithms changed. Generate again to use the current choices.'), update=False)
         elif self.plan:

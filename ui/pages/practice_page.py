@@ -10,6 +10,7 @@ import flet as ft
 from ui.theme_colors import SUCCESS_COLOR, ThemeAwarePage, show_themed_dialog
 from ui.feature_icons import feature_icon
 from ui.components.activity_tabs import ActivityHeader
+from ui.components.scheme_picker import scheme_picker, sync_picker
 from ui.pages.statistics_page import StatisticsPage
 
 from core.scramble_generator import ScrambleGenerator
@@ -111,6 +112,8 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self.metric_values = [ft.Text("—", size=15, weight=ft.FontWeight.W_600,
                                       color=ft.Colors.ON_SURFACE) for _ in range(3)]
         self._viewport = (1400, 760)
+        self.scheme_dropdown = scheme_picker(self.state, self._choose_scheme)
+        self._timing_scheme = self.state.data.active_scheme
         self.session_dropdown = ft.Dropdown(
             label=tr('Session'),
             width=150, height=44, dense=True,
@@ -264,7 +267,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
         ], spacing=8), padding=12)
         self._main_region = ft.Column(spacing=0)
         self.activity_header = ActivityHeader(message('Blind Timer'), self._back_to_practice, self.session_dropdown,
-                                              message('Timer'), self._select_activity_tab)
+                                              message('Timer'), self._select_activity_tab, scheme=self.scheme_dropdown)
         self._timer_body = ft.Column([
             self._scramble_panel,
             self._main_region,
@@ -310,7 +313,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self._scramble_panel.width = width
         self._timer_body.width = width
         self.scramble_text.size = 17 if wide else 14
-        self.session_dropdown.width = 150 if wide else 136
+        self.session_dropdown.width = min(150, max(86, width - 182))
         self.success_button.content = present(message('Success') if width >= 600 else message('OK'))
         for button in (self.success_button, self.plus2_button, self.dnf_button, self.memo_button, self.corner_analysis_button):
             button.height = 30 if width < 600 else 36
@@ -417,6 +420,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
             return
         self.activity_tab = tab
         self.activity_header.select(tab)
+        self.set_viewport(*self._viewport)
         if tab == "stats":
             if self.statistics is None:
                 self.statistics = StatisticsPage(source="timer", data=self.state)
@@ -448,14 +452,30 @@ class PracticePage(ThemeAwarePage, ft.Column):
                 self._safe_update()
             return
         self.session_dropdown.value = self.state.data.active_practice_session
-        if not self.running:
+        self._sync_scheme_picker()
+        if not self.running and not self.holding_space:
             self._sync_scramble_context()
         self._refresh_stats_and_history(update=False)
         if update and self.page is not None:
             self.update()
 
+    def _sync_scheme_picker(self):
+        locked = self.running or self.holding_space
+        if not locked:
+            self._timing_scheme = self.state.data.active_scheme
+        sync_picker(self.scheme_dropdown, self.state, locked=locked, snapshot=self._timing_scheme)
+
+    def _choose_scheme(self, e):
+        if not (self.running or self.holding_space) and self.activity_tab == 'train':
+            if self.state.switch_scheme(e.control.value):
+                # Full scrambles and compatible focused scrambles can stay on
+                # the cube; regenerate only when its required constraints change.
+                self._sync_scramble_context()
+            self._focus_keyboard_listener()
+        self._safe_update()
+
     def _switch_session(self, e):
-        if self.running:
+        if self.running or self.holding_space:
             # Do not move a running solve between sessions.
             e.control.value = self.state.data.active_practice_session
             self._safe_update()
@@ -486,11 +506,13 @@ class PracticePage(ThemeAwarePage, ft.Column):
         session = session or self.state.data.active_practice_session
         category = self.state.practice_session_category(session)
         scheme = self.state.active_scheme
-        if category == "all" or scheme is None:
+        if category == "all":
             return (session,)
-        return (session, scheme.memo_up, scheme.memo_front, scheme.scramble_from_own_orientation,
-                scheme.three_style_enabled, scheme.edges.buffer_sticker, scheme.edges.buffer_piece,
-                scheme.edge_parity_partner)
+        frame = ((scheme.memo_up, scheme.memo_front) if scheme and not scheme.scramble_from_own_orientation
+                 else ('W', 'G'))
+        parity = ((scheme.edges.buffer_sticker or scheme.edges.buffer_piece, scheme.edge_parity_partner or 'UR')
+                  if category == 'corners' and scheme and scheme.three_style_enabled else None)
+        return (session, frame, parity)
 
     def _generate_scramble(self, session=None):
         session = session or self.state.data.active_practice_session
@@ -522,6 +544,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
             scramble = self._generate_scramble()
         except ValueError as ex:
             self._scramble_error = error_message(ex)
+            self._replace_scrambles("")
             self.status_text.value = present(self._scramble_error)
             return False
         self._replace_scrambles(scramble)
@@ -583,6 +606,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
             if not self._sync_scramble_context():
                 self._safe_update()
                 return
+            self._timing_scheme = self.state.data.active_scheme
             self.holding_space = True
             self.armed = False
             self.status_text.value = ""
@@ -690,6 +714,8 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self.previous_scramble_button.disabled = self.scramble_index <= 0
 
     def _update_analysis_availability(self):
+        self._sync_scheme_picker()
+        self.session_dropdown.disabled = self.running or self.holding_space
         if hasattr(self, "activity_header"):
             self.activity_header.picker.disabled = self.running or self.holding_space
         current_disabled = self.running or self.holding_space or not self.current_scramble or bool(self._scramble_error)
