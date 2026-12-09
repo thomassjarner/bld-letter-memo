@@ -1,3 +1,9 @@
+# 2.62.0 · Practice learned cases
+
+- Blind Timer and Progressive Memo have a **Learned cases only** switch next to the scramble. The timer keeps its regular scramble navigation, with a second row on smaller screens.
+- Each saved Progressive Memo attempt has a delete action with a confirmation showing the time, scheme and date. **Back to setup** on the result screen lets you change the scramble mode before the next attempt.
+- The letter scheme picker is available directly in the activities that use it, and full 3-style playback follows the selected algorithm's listed moves.
+
 # 2.61.0 · Scramble walkthrough and execution
 
 - The existing Corners / Edges selector now also switches the walkthrough. Timer, last-solve and history shortcuts open the same screen.

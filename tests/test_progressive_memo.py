@@ -316,7 +316,7 @@ def test_history_round_trip_old_backup_migration_and_older_attempts():
     assert len(mode.history.controls) == 50 and mode.older_button.visible
     mode._older_attempts()
     assert len(mode.history.controls) == 75 and not mode.older_button.visible
-    mode.history.controls[-1].on_click(None)
+    mode.history.controls[-1].controls[0].on_click(None)
     assert mode.result.id == '0' and mode.result.accuracy == 50
     assert mode.result.centiseconds == 1690
     for dark in (True, False):

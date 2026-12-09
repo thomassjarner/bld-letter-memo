@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 2.62.0
 
+- Choose **Learned cases only** in Blind Timer or Progressive Memo. Scrambles use real face turns and are verified against the active scheme's buffers, cycle breaks and learned 3-style case directions. Focused timer sessions use only that piece type; in a full scramble, piece types without learned cases stay solved.
+- Delete one time from Progressive Memo's saved attempts. The confirmation identifies the attempt, statistics update, and the deleted time stays deleted after reopening the site.
+
+- Switch the saved letter scheme directly in Blind Timer, Progressive Memo, Scramble Memo, Method Library and Letter Pairs statistics. Switching retraces an open memo or walkthrough; a timed solve, memo attempt or 3-style recall round keeps the scheme it started with.
 - In 3-style cases, Final Alg and full cube playback now follow the selected algorithm’s listed moves. The notation tracker follows that execution, including slice turns formed across a commutator boundary. Components mode still separates the written parts for study.
 
 ## 2.61.0

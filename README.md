@@ -3,7 +3,17 @@
 A compact training workspace for blindfolded 3×3 Rubik’s Cube solving.
 Build a letter scheme and pair dictionary, train memo, time solves, trace
 scrambles and study algorithms. Built with Python and Flet; runs in a browser
-or as a desktop app. Current version: **2.61.0**.
+or as a desktop app. Current version: **2.62.0**.
+
+To practice what you've learned, mark cases **Learned** in Method Library, then turn on
+**Learned cases only** beside the scramble in Blind Timer or Progressive Memo. One case
+is enough. Full scrambles use both piece types when available; the Timer's **Edges only**
+and **Corners only** sessions let you focus on one. Your scheme's usual walkthrough
+solves each scramble without a separate parity, twist, or flip algorithm. Switching
+the option off returns to regular scrambles.
+
+In **Progressive Memo → Saved attempts**, use the trash icon beside a time to delete
+that attempt. It also comes out of Progressive Memo statistics.
 
 ## 3-style cases
 

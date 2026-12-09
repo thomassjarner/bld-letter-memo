@@ -18,7 +18,11 @@ class ScrambleGenerator:
     def __init__(self, rng: random.Random | None = None):
         self.rng = rng or random.SystemRandom()
 
-    def generate(self, length: int = 22, add_bld_orientation: bool = True, *, category: str = "all", scheme=None) -> str:
+    def generate(self, length: int = 22, add_bld_orientation: bool = True, *, category: str = "all", scheme=None,
+                 learned_records=None) -> str:
+        if learned_records is not None:
+            from core.learned_scrambles import generate_learned
+            return generate_learned(category, self.rng, scheme, learned_records)
         if category != "all":
             from core.focused_scrambles import generate_focused
             return generate_focused(category, self.rng, scheme)

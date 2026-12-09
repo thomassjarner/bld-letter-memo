@@ -11,6 +11,7 @@ from ui.theme_colors import SUCCESS_COLOR, ThemeAwarePage, show_themed_dialog
 from ui.feature_icons import feature_icon
 from ui.components.activity_tabs import ActivityHeader
 from ui.components.scheme_picker import scheme_picker, sync_picker
+from ui.components.learned_scramble_switch import learned_scramble_switch
 from ui.pages.statistics_page import StatisticsPage
 
 from core.scramble_generator import ScrambleGenerator
@@ -64,6 +65,8 @@ class PracticePage(ThemeAwarePage, ft.Column):
         # independent scroll area instead of making the whole page taller.
         self.scroll = ft.ScrollMode.AUTO
         self.generator = ScrambleGenerator()
+        self.learned_only = False
+        self.learned_switch = learned_scramble_switch(self._change_learned)
 
         self.mode = "menu"
         self.active = False
@@ -227,11 +230,10 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self.spacing = 12
 
         self.scramble_text.expand = True
-        self._scramble_panel = panel(ft.Row([
-            self.scramble_text,
-            ft.Row([self.previous_scramble_button, self.new_scramble_button,
-                    self.scramble_memo_button, self.corner_walkthrough_button], spacing=0, tight=True),
-        ], spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER), padding=12)
+        self._scramble_actions = ft.Row([self.previous_scramble_button, self.new_scramble_button,
+                                        self.scramble_memo_button, self.corner_walkthrough_button], spacing=0, tight=True)
+        self._scramble_panel = panel(None, padding=12)
+        self._scramble_compact = None
         self._timer_hint = ft.Text(tr('Hold Space to arm · Release to start · Any key to stop'),
                                   size=11, color=ft.Colors.ON_SURFACE_VARIANT,
                                   text_align=ft.TextAlign.CENTER)
@@ -301,7 +303,21 @@ class PracticePage(ThemeAwarePage, ft.Column):
         if self.statistics is not None:
             self.statistics.set_viewport(self.body_host.width,self.body_host.height)
         wide = width >= 1000
-        scramble_height = 72 if wide else (90 if width >= 600 else 104)
+        compact = width < 800
+        if compact != self._scramble_compact:
+            self._scramble_compact = compact
+            self.scramble_text.expand = not compact
+            if compact:
+                # Keep the entire sequence readable even when the offline setup is long.
+                self._scramble_panel.content = ft.Column([
+                    ft.Column([self.scramble_text], expand=True, scroll=ft.ScrollMode.AUTO),
+                    ft.Row([self.learned_switch, self._scramble_actions], wrap=True, spacing=4, run_spacing=0,
+                           alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+                ], spacing=2)
+            else:
+                self._scramble_panel.content = ft.Row(
+                    [self.scramble_text, self._scramble_actions, self.learned_switch], spacing=10)
+        scramble_height = (168 if width < 350 else 124) if compact else (76 if wide else 90)
         main_height = max(120, height - self.activity_header.view.height - scramble_height - 24)
         # Very short phone windows can scroll the complete workspace rather
         # than clip the second row of named analysis actions or history footer.
@@ -484,16 +500,20 @@ class PracticePage(ThemeAwarePage, ft.Column):
         try:
             scramble = self._generate_scramble(name)
         except ValueError as ex:
-            e.control.value = self.state.data.active_practice_session
-            self.status_text.value = present(error_message(ex))
-            self._safe_update()
-            return
+            if not self.learned_only:
+                e.control.value = self.state.data.active_practice_session
+                self.status_text.value = present(error_message(ex))
+                self._safe_update()
+                return
+            self._scramble_context_key = self._scramble_context(name)
+            self._scramble_error = error_message(ex)
+            scramble = ""
         self.state.switch_practice_session(name)
         self.last_solve_index = None
         self._replace_scrambles(scramble)
         self.timer_text.value = "0.00"
         self.timer_text.color = ft.Colors.ON_SURFACE
-        self.status_text.value = ""
+        self.status_text.value = present(self._scramble_error)
         self.memo_button.disabled = True
         self.success_button.disabled = True
         self.plus2_button.disabled = True
@@ -506,6 +526,9 @@ class PracticePage(ThemeAwarePage, ft.Column):
         session = session or self.state.data.active_practice_session
         category = self.state.practice_session_category(session)
         scheme = self.state.active_scheme
+        if self.learned_only:
+            from core.learned_scrambles import training_context
+            return (session, 'learned', training_context(scheme, self.state.data.corner_case_library, category))
         if category == "all":
             return (session,)
         frame = ((scheme.memo_up, scheme.memo_front) if scheme and not scheme.scramble_from_own_orientation
@@ -517,8 +540,12 @@ class PracticePage(ThemeAwarePage, ft.Column):
     def _generate_scramble(self, session=None):
         session = session or self.state.data.active_practice_session
         category = self.state.practice_session_category(session)
-        scramble = (self.generator.generate() if category == "all" else
-                    self.generator.generate(category=category, scheme=self.state.active_scheme))
+        if self.learned_only:
+            scramble = self.generator.generate(category=category, scheme=self.state.active_scheme,
+                                               learned_records=self.state.data.corner_case_library)
+        else:
+            scramble = (self.generator.generate() if category == "all" else
+                        self.generator.generate(category=category, scheme=self.state.active_scheme))
         self._scramble_context_key = self._scramble_context(session)
         self._scramble_error = ""
         return scramble
@@ -527,12 +554,13 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self.current_scramble = scramble
         self.scramble_stack = [scramble]
         self.scramble_index = 0
-        self.scramble_text.value = present(scramble)
+        self.scramble_text.value = present(scramble or self._scramble_error)
         self.previous_scramble_button.disabled = True
 
     def _sync_scramble_context(self):
-        if self._scramble_context_key == self._scramble_context() and not self._scramble_error:
-            return True
+        context = self._scramble_context()
+        if self._scramble_context_key == context and (self.learned_only or not self._scramble_error):
+            return not self._scramble_error
         if self._scramble_context_key and self._scramble_context_key[0] != self.state.data.active_practice_session:
             # Import/restore may change sessions without the dropdown handler.
             self.last_solve_index = None
@@ -543,6 +571,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
         try:
             scramble = self._generate_scramble()
         except ValueError as ex:
+            self._scramble_context_key = context
             self._scramble_error = error_message(ex)
             self._replace_scrambles("")
             self.status_text.value = present(self._scramble_error)
@@ -550,6 +579,15 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self._replace_scrambles(scramble)
         self.status_text.value = ""
         return True
+
+    def _change_learned(self, e):
+        if self.running or self.holding_space:
+            self.learned_switch.value = self.learned_only
+        else:
+            self.learned_only = bool(e.control.value)
+            self._sync_scramble_context()
+            self._focus_keyboard_listener()
+        self._safe_update()
 
     # ---- keyboard/timer --------------------------------------------------
 
@@ -603,7 +641,12 @@ class PracticePage(ThemeAwarePage, ft.Column):
                 return
 
         if e.key in self.SPACE_KEYS and not self.holding_space:
+            prior_context = self._scramble_context_key
             if not self._sync_scramble_context():
+                self._safe_update()
+                return
+            if self.learned_only and prior_context != self._scramble_context_key:
+                self.status_text.value = tr('Scramble updated. Use the new scramble before starting.')
                 self._safe_update()
                 return
             self._timing_scheme = self.state.data.active_scheme
@@ -707,7 +750,8 @@ class PracticePage(ThemeAwarePage, ft.Column):
         if self.scramble_index < len(self.scramble_stack) - 1:
             self.scramble_index += 1
         else:
-            self.scramble_stack.append(self._generate_scramble())
+            if not self._append_generated_scramble():
+                return
             self.scramble_index += 1
         self.current_scramble = self.scramble_stack[self.scramble_index]
         self.scramble_text.value = present(self.current_scramble)
@@ -715,6 +759,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
 
     def _update_analysis_availability(self):
         self._sync_scheme_picker()
+        self.learned_switch.disabled = self.running or self.holding_space
         self.session_dropdown.disabled = self.running or self.holding_space
         if hasattr(self, "activity_header"):
             self.activity_header.picker.disabled = self.running or self.holding_space
@@ -775,8 +820,18 @@ class PracticePage(ThemeAwarePage, ft.Column):
             self.dnf_button.disabled = True
         self.timer_text.color = ft.Colors.ON_SURFACE
 
+    def _append_generated_scramble(self):
+        try:
+            self.scramble_stack.append(self._generate_scramble())
+            return True
+        except ValueError as ex:
+            self._scramble_error = error_message(ex)
+            self._replace_scrambles("")
+            self.status_text.value = present(self._scramble_error)
+            return False
+
     def _new_scramble(self, e=None):
-        if self.running:
+        if self.running or self.holding_space:
             return
         if not self._sync_scramble_context():
             self._safe_update()
@@ -784,7 +839,9 @@ class PracticePage(ThemeAwarePage, ft.Column):
         if self.scramble_index < len(self.scramble_stack) - 1:
             self.scramble_index += 1
         else:
-            self.scramble_stack.append(self._generate_scramble())
+            if not self._append_generated_scramble():
+                self._safe_update()
+                return
             self.scramble_index += 1
         self._show_scramble_at_index()
         self._safe_update()

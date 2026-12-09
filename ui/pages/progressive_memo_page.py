@@ -18,8 +18,9 @@ from ui.design import panel
 from core.training_statistics import format_time as _format_centiseconds
 from ui.components.activity_tabs import ActivityHeader
 from ui.components.scheme_picker import scheme_picker, sync_picker
+from ui.components.learned_scramble_switch import learned_scramble_switch
 from ui.pages.statistics_page import StatisticsPage
-from ui.theme_colors import ThemeAwarePage, apply_palette
+from ui.theme_colors import ThemeAwarePage, apply_palette, show_themed_dialog
 
 
 def order_label(order):
@@ -55,6 +56,9 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
         self.activity_tab = "train"
         self.statistics = None
         self.generator = ScrambleGenerator()
+        self.learned_only = False
+        self._learned_context = None
+        self.learned_switch = learned_scramble_switch(self._change_learned)
         self.current_scramble = self.generator.generate()
         self.run: ProgressiveRun | None = None
         self.result: ProgressiveMemoAttempt | None = None
@@ -65,6 +69,7 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
         self._space_submitted = False
         self._last_space_letters = ""
         self.history_limit = 50
+        self._history_view = None
         self.presentation = None
         self.presentation_estimate = 0
         self._layout_wide = None
@@ -220,7 +225,10 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
         self._sync_scheme_picker()
         if self.result and not any(item.id == self.result.id for item in self.state.data.progressive_memo_history):
             self.run, self.result = None, None
+            self.clock.value = "0.00"
         if not self.in_attempt:
+            if self.phase == "ready":
+                self._ensure_learned_scramble()
             self._render_stage()
         self._refresh_history()
         if update:
@@ -260,10 +268,11 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
                     ft.Text(tr('Navigation off = one pass. Overview on = all letters after each category.'),
                             size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                 ], spacing=4, tight=True), padding=12),
-                ft.Text(tr('Real scramble'), size=11, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Row([ft.Text(tr('Real scramble'), size=13, weight=ft.FontWeight.W_600),
+                        self.learned_switch], wrap=True, alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
                 ft.Text(present(self.current_scramble), size=13, font_family="monospace", selectable=True),
                 ft.Text(present(self.error or (message('Choose or create a letter scheme first.') if not scheme else '')), color=ft.Colors.ERROR),
-                ft.Row([ft.FilledButton(tr('Start'), icon=ft.Icons.PLAY_ARROW, disabled=scheme is None, on_click=self._start),
+                ft.Row([ft.FilledButton(tr('Start'), icon=ft.Icons.PLAY_ARROW, disabled=scheme is None or not self.current_scramble, on_click=self._start),
                         ft.OutlinedButton(tr('New scramble'), on_click=self._new_scramble),
                         ft.TextButton(tr('Letter Schemes'), on_click=self._open_scheme)], wrap=True, spacing=8),
                 ft.Text(tr('Category titles last 1 second. Timing starts at the first letters and ends when you confirm the last answer. Leaving the activity cancels an unfinished attempt.'),
@@ -336,7 +345,8 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
             self._update()
             return
         self.state.switch_scheme(e.control.value)
-        self.error = ""
+        if not self.learned_only:
+            self.error = ""
         self.refresh()
 
     def _sync_scheme_picker(self):
@@ -349,18 +359,55 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
             self.open_scheme_callback()
 
     def _new_scramble(self, e=None):
+        if self.in_attempt:
+            return
         self._generation += 1
         self.run, self.result = None, None
-        self.current_scramble = self.generator.generate()
-        self.error = ""
+        if self.learned_only:
+            self._ensure_learned_scramble(force=True)
+        else:
+            self.current_scramble = self.generator.generate()
+            self.error = ""
         self.clock.value = "0.00"
         self.recall_field.value = ""
         self.refresh()
+
+    def _change_learned(self, e):
+        if self.phase != 'ready' or self.activity_tab != 'train':
+            self.learned_switch.value = self.learned_only
+            return
+        self.learned_only = bool(e.control.value)
+        self._learned_context = None
+        self._new_scramble()
+
+    def _ensure_learned_scramble(self, force=False):
+        if not self.learned_only:
+            return False
+        from core.learned_scrambles import training_context
+        records, scheme = self.state.data.corner_case_library, self.state.active_scheme
+        key = training_context(scheme, records)
+        if not force and self._learned_context == key:
+            return False
+        self._learned_context = key
+        try:
+            self.current_scramble = self.generator.generate(scheme=scheme, learned_records=records)
+            self.error = ""
+        except ValueError as ex:
+            self.current_scramble = ""
+            self.error = error_message(ex)
+        return True
 
     def _start(self, e=None):
         if self.activity_tab != "train":
             return
         if not self.active or self.in_attempt or self.state.active_scheme is None:
+            return
+        changed = self._ensure_learned_scramble()
+        if not self.current_scramble or changed:
+            if changed and self.current_scramble:
+                self.error = message('Scramble updated. Use the new scramble before starting.')
+            self._render_stage()
+            self._update()
             return
         try:
             plan = build_plan(self.current_scramble, self.state.active_scheme)
@@ -640,7 +687,8 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
         controls += [ft.Divider(),
                      ft.Text(tr('Saved · {0} · Memo {1} / Exec {2}', result.scheme_name, result.memo_order, result.execution_order), size=12),
                      ft.Text(present(result.scramble), size=12, font_family="monospace", selectable=True),
-                     ft.FilledButton(tr('Start next attempt'), on_click=self._start_next)]
+                     ft.Row([ft.FilledButton(tr('Start next attempt'), on_click=self._start_next),
+                             ft.TextButton(tr('Back to setup'), on_click=self._cancel)], wrap=True)]
         self.stage_scroll.controls = controls
 
     def _start_next(self, e=None):
@@ -657,15 +705,48 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
         self.history_meta.value = present(str(len(history)))
         self.older_button.visible = len(history) > self.history_limit
         self.older_button.disabled = self.in_attempt
+        # A new scramble does not change history. Keep its buttons mounted so
+        # a click made while the scramble is being generated still reaches them.
+        shown = history[-self.history_limit:]
+        key = (self.in_attempt, tuple((id(item), item.centiseconds, item.accuracy, item.scheme_name,
+                    item.created_at, item.scramble, item.allow_memo_navigation, item.show_category_overview)
+                    for item in shown))
+        if self._history_view == key:
+            return
+        self._history_view = key
         self.history.controls = [ft.Text(tr('Finished attempts save here automatically.'), size=12, color=ft.Colors.ON_SURFACE_VARIANT)]
         if history:
-            self.history.controls = [ft.TextButton(content=ft.Column([
+            self.history.controls = [ft.Row([ft.TextButton(expand=True, content=ft.Column([
                 ft.Row([ft.Text(present(_format_centiseconds(item.centiseconds)), size=16, weight=ft.FontWeight.W_600, expand=True),
                         ft.Text(present(compose('{0:.1f}%', item.accuracy)), size=13)], spacing=8),
                 ft.Text(tr('{0} · {1} UTC', item.scheme_name, item.created_at[:16].replace('T', ' ')), size=10,
                         color=ft.Colors.ON_SURFACE_VARIANT, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
             ], spacing=3), tooltip=present(item.scramble + '\n' + self._constraints_label(item)), disabled=self.in_attempt,
-                on_click=lambda e, saved=item: self._show_saved(saved)) for item in reversed(history[-self.history_limit:])]
+                on_click=lambda e, saved=item: self._show_saved(saved)),
+                ft.IconButton(ft.Icon(ft.Icons.DELETE_OUTLINE, size=18,
+                              semantics_label=tr('Delete attempt: {0}', _format_centiseconds(item.centiseconds))),
+                              tooltip=tr('Delete attempt'),
+                              width=36, height=36, padding=6, disabled=self.in_attempt,
+                              on_click=lambda e, saved=item: self._confirm_delete(saved)),
+            ], spacing=2) for item in reversed(shown)]
+
+    def _confirm_delete(self, saved):
+        if self.in_attempt or not any(a is saved or (saved.id and a.id == saved.id)
+                                      for a in self.state.data.progressive_memo_history):
+            return
+        page = self._page()
+        if page is None:
+            return
+        def remove(e):
+            page.pop_dialog()
+            if not self.in_attempt and self.state.delete_progressive_memo_attempt(saved):
+                self.refresh()
+        dialog = ft.AlertDialog(modal=True, title=ft.Text(tr('Delete this attempt?')),
+            content=ft.Text(tr('{0} · {1} · {2} UTC', _format_centiseconds(saved.centiseconds),
+                               saved.scheme_name, saved.created_at[:16].replace('T', ' '))),
+            actions=[ft.TextButton(tr('Cancel'), on_click=lambda e: page.pop_dialog()),
+                     ft.TextButton(tr('Delete'), on_click=remove)])
+        show_themed_dialog(page, dialog, self.state.data.dark_mode, self.state.data.light_theme)
 
     def _show_saved(self, saved):
         if self.in_attempt:

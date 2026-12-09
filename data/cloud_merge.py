@@ -16,6 +16,18 @@ def _digest(value):
                                      separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
+def memo_attempt_ids(rows):
+    """Keep the original cloud identity for copies of older attempts without an ID."""
+    seen = Counter()
+    for row in rows:
+        if row.get('id'):
+            yield row['id']
+        else:
+            k = _digest(row)
+            seen[k] += 1
+            yield f"memo-{k[:32]}-{seen[k]}"
+
+
 def identify(value):
     """Name legacy history records only when participating in cloud sync."""
     result = deepcopy(value)
@@ -28,11 +40,9 @@ def identify(value):
             seen[key] += 1
             if not solve.get("id"):
                 solve["id"] = "legacy-" + _digest([session, *key, seen[key]])[:32]
-    seen = Counter()
-    for attempt in result["progressive_memo_history"]:
-        if not attempt.get("id"):
-            k = _digest(attempt); seen[k] += 1
-            attempt["id"] = f"memo-{k[:32]}-{seen[k]}"
+    history = result["progressive_memo_history"]
+    for attempt, key in zip(history, memo_attempt_ids(history)):
+        attempt["id"] = key
     return result
 
 

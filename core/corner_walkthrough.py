@@ -145,6 +145,25 @@ def _odd_corners(state):
 
 
 def build_plan(scramble, scheme, records=None, category='corners', overrides=None):
+    return _build_plan(scramble, scheme, records, category, overrides, None)
+
+
+def plan_for_state(initial, scheme, records, category):
+    """Run the same trace and algorithm checks before encoding a training scramble."""
+    return _build_plan('', scheme, records, category, None, initial)
+
+
+@lru_cache(maxsize=48)
+def catalog_frame(buffer, category):
+    stickers = EDGE_STICKER_ORDER if category == 'edges' else CORNER_STICKER_ORDER
+    if buffer not in stickers:
+        raise ValueError(message('Set a valid edge buffer in Letter Schemes first.') if category == 'edges' else
+                         message('Set a valid corner buffer in Letter Schemes first.'))
+    standard = 'UF' if category == 'edges' else 'UFR'
+    return next(r for r in rotations() if r.stickers[buffer] == standard)
+
+
+def _build_plan(scramble, scheme, records, category, overrides, initial):
     if scheme is None:
         raise ValueError(message('Choose a letter scheme first.'))
     if category not in ('corners','edges'): raise ValueError('Unknown piece type')
@@ -154,11 +173,10 @@ def build_plan(scramble, scheme, records=None, category='corners', overrides=Non
         (EDGE_PIECES, EDGE_STICKER_ORDER, STANDARD_EDGE_PRIORITY, STANDARD_EDGE_STICKER, 'UF') if edge else
         (CORNER_PIECES, CORNER_STICKER_ORDER, STANDARD_CORNER_PRIORITY, STANDARD_CORNER_STICKER, 'UFR'))
     buffer = cat.buffer_sticker or cat.buffer_piece
-    if buffer not in order:
-        raise ValueError(message('Set a valid edge buffer in Letter Schemes first.') if edge else
-                         message('Set a valid corner buffer in Letter Schemes first.'))
+    frame = catalog_frame(buffer, category)
     snapshot = deepcopy(scheme.to_dict())
-    initial = simulate(scramble, scheme.memo_up, scheme.memo_front, scheme.scramble_from_own_orientation)
+    if initial is None:
+        initial = simulate(scramble, scheme.memo_up, scheme.memo_front, scheme.scramble_from_own_orientation)
     parity_swap = bool(edge and scheme.three_style_enabled and _odd_corners(initial))
     swap = (find_piece_for_sticker(buffer, pieces), scheme.edge_parity_partner or 'UR')
     # Use the tracer's virtual identities for memo and verification only.
@@ -172,7 +190,6 @@ def build_plan(scramble, scheme, records=None, category='corners', overrides=Non
                           ('cycle_ids', cycles), ('orientation_target_flags', flags), ('cycle_breaks', breaks),
                           ('pairs', [''.join(letters[i:i+2]) for i in range(0,len(letters),2)])]:
         setattr(trace, category[:-1] + '_' + suffix, value)
-    frame = next(r for r in rotations() if r.stickers[buffer] == catalog_buffer)
     records, warnings, steps, all_moves, stages = records or {}, [], [], [], []
 
     def resolve_distinct(first, second):

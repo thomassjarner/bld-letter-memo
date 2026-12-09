@@ -1,4 +1,21 @@
-# Update to 2.61.0
+# Update to 2.62.0
+
+This full release includes the previous commutator playback and letter scheme picker patches.
+You only need this ZIP. Download it to **Downloads** and open it to extract
+`bld-letter-memo-web-2.62.0`. Then run:
+
+```bash
+cd ~/Desktop/letterpairscheme-helper-web &&
+rsync -a --exclude='/.git/' --exclude='/.github/' --exclude='/cloud/' --exclude='.dev.vars*' ~/Downloads/bld-letter-memo-web-2.62.0/ ./ &&
+git add -- core data ui tests assets/fonts README.md CHANGELOG.md UI_CHANGES.md PATCHING.md &&
+git commit -m "Add learned-case scrambles and Progressive Memo history deletion" &&
+git push origin main
+```
+
+No Worker deployment or database migration is needed. After Pages deploys, mark a case **Learned**
+in Method Library and open **Blind Timer → Learned cases only** to try it on a physical cube.
+
+## Previous update (2.61.0)
 
 Extract the ZIP, then merge the contents of `bld-letter-memo-web-2.61.0` into your Desktop checkout (`~/Desktop/letterpairscheme-helper-web`). Keep your existing Git, GitHub Actions and local Cloudflare configuration. No Worker deployment, database changes or Actions variable changes are needed.
 

@@ -514,6 +514,23 @@ class AppState:
         self.data.progressive_memo_history.append(attempt)
         self._save(notify=False)
 
+    def delete_progressive_memo_attempt(self, saved) -> bool:
+        history = self.data.progressive_memo_history
+        attempt_id = saved if isinstance(saved, str) else saved.id
+        for index, attempt in enumerate(history):
+            if attempt is saved or (attempt_id and attempt.id == attempt_id):
+                if not attempt.id:
+                    from data.cloud_merge import memo_attempt_ids
+                    for row, key in zip(history, memo_attempt_ids(item.to_dict() for item in history)):
+                        row.id = key
+                del history[index]
+                note = getattr(self._repo, 'note_deleted_memo_attempt', None)
+                if note:
+                    note(attempt.id)
+                self._save(notify=False)
+                return True
+        return False
+
     # ---- practice timer ---------------------------------------------------
 
     @property

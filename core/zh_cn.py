@@ -1,6 +1,18 @@
 """Simplified Chinese interface copy. Braced fields are opaque application data."""
 
 MESSAGES = {
+    'Learned cases only': '仅练习已掌握的情况',
+    'Use only 3-style cases marked Learned in Method Library.': '仅使用方法库中标为“已掌握”的 3-style 情况。',
+    'Mark a corner case as Learned in Method Library first.': '请先在方法库中将一个角块情况标为“已掌握”。',
+    'Mark an edge case as Learned in Method Library first.': '请先在方法库中将一个棱块情况标为“已掌握”。',
+    'Mark a corner or edge case as Learned in Method Library first.': '请先在方法库中将一个角块或棱块情况标为“已掌握”。',
+    'Could not verify a learned-only scramble for this scheme.': '无法验证本编码方案的打乱是否仅需已掌握的公式。',
+    'Back to setup': '返回训练设置',
+    'Scramble updated. Use the new scramble before starting.': '打乱已更新。请先按新打乱打乱魔方，再开始训练。',
+    'Delete attempt': '删除本次记录',
+    'Delete attempt: {0}': '删除用时为 {0} 的记录',
+    'Delete this attempt?': '删除这次训练记录？',
+    '{0} · {1} · {2} UTC': '{0} · {1} · {2} UTC',
     'Final alg and commutator describe different executions.': '最终公式和交换子的转动顺序不一致。',
     'Change cycle break: {0} · {1}': '更改小循环起手位：{0} · {1}',
     '3-style analysis': '3-style 分析',

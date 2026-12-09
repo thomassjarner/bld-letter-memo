@@ -36,6 +36,7 @@ class SharedPreferencesAppDataRepository(AppDataRepository):
         self._data = initial
         self._persisted_payload = persisted_payload
         self._pending_payload: str | None = None
+        self._deleted_memo_attempts: set[str] = set()
         self._flush_running = False
         self._save_status_callback = None
         self._idle = asyncio.Event()
@@ -207,6 +208,33 @@ class SharedPreferencesAppDataRepository(AppDataRepository):
             self._flush_running = True
             self._page.run_task(self._flush_pending)
 
+    def note_deleted_memo_attempt(self, attempt_id):
+        # A richer recovery copy must not resurrect an explicitly removed time.
+        self._deleted_memo_attempts.add(attempt_id)
+
+    @staticmethod
+    def _without_deleted_memo(payload, deleted):
+        if not payload:
+            return None
+        try:
+            prior = json.loads(payload)
+        except (TypeError, ValueError):
+            return None
+        if not isinstance(prior, dict):
+            return None
+        rows = prior.get('progressive_memo_history', [])
+        if not isinstance(rows, list) or not any(isinstance(row, dict) for row in rows):
+            return payload
+        rows = [row for row in rows if isinstance(row, dict)]
+        if any(not item.get('id') for item in rows):
+            from data.cloud_merge import memo_attempt_ids
+            from data.models import ProgressiveMemoAttempt
+            keys = memo_attempt_ids(ProgressiveMemoAttempt.from_dict(item).to_dict() for item in rows)
+            for item, key in zip(rows, keys):
+                item['id'] = key
+        prior['progressive_memo_history'] = [row for row in rows if row['id'] not in deleted]
+        return json.dumps(prior, ensure_ascii=False)
+
     async def _flush_pending(self) -> None:
         try:
             while self._pending_payload is not None:
@@ -220,13 +248,21 @@ class SharedPreferencesAppDataRepository(AppDataRepository):
                     await self._put(self.PREFERENCES_KEY, json.dumps(choices, ensure_ascii=False))
                     # Preserve the last successfully persisted state before
                     # replacing it, then write two current copies.
-                    if self._persisted_payload and self._persisted_payload != payload:
-                        await self._put(self.ROLLBACK_KEY, self._persisted_payload)
+                    deleted = self._deleted_memo_attempts.difference(
+                        item['id'] for item in snapshot.get('progressive_memo_history', ())
+                    ) if self._deleted_memo_attempts else set()
+                    rollback = self._persisted_payload if self._persisted_payload != payload else None
+                    if deleted:
+                        rollback = rollback or await self._prefs.get(self.ROLLBACK_KEY)
+                        rollback = self._without_deleted_memo(rollback, deleted)
+                    if rollback:
+                        await self._put(self.ROLLBACK_KEY, rollback)
                     await self._put(self.STORAGE_KEY, payload)
                     await self._put(self.SHADOW_KEY, payload)
                     self._persisted_payload = payload
                     if self._cloud_tracking is not None:
                         await self._mark_cloud_copy(payload)
+                    self._deleted_memo_attempts.difference_update(deleted)
                     if self._pending_payload is None:
                         self._status(message('Saved'))
                 except Exception:
