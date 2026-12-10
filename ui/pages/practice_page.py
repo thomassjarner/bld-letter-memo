@@ -10,6 +10,7 @@ import flet as ft
 from ui.theme_colors import SUCCESS_COLOR, ThemeAwarePage, show_themed_dialog
 from ui.feature_icons import feature_icon
 from ui.components.activity_tabs import ActivityHeader
+from ui.routes import report_navigation
 from ui.components.scheme_picker import scheme_picker, sync_picker
 from ui.components.learned_scramble_switch import learned_scramble_switch
 from ui.components.timer_case_filters import TimerCaseFilters
@@ -432,13 +433,15 @@ class PracticePage(ThemeAwarePage, ft.Column):
         )
         show_themed_dialog(self.page, dialog, self.state.data.dark_mode, self.state.data.light_theme)
 
-    def _select_activity_tab(self, tab):
-        if tab not in {"train", "stats"} or self.running or self.holding_space:
+    def _select_activity_tab(self, tab, *, update=True, from_history=False):
+        if tab not in {"train", "stats"} or (not from_history and (self.running or self.holding_space)):
             self.activity_header.select(self.activity_tab)
-            self._safe_update()
+            if update: self._safe_update()
             return
         if tab == self.activity_tab:
             return
+        if self.holding_space:
+            self._reset_hold_state()
         self.activity_tab = tab
         self.activity_header.select(tab)
         self.set_viewport(*self._viewport)
@@ -451,9 +454,11 @@ class PracticePage(ThemeAwarePage, ft.Column):
         else:
             self.body_host.content = present(self.keyboard_listener)
             self.refresh(update=False)
-        self._safe_update()
-        if tab == "train":
-            self._focus_keyboard_listener()
+        if update:
+            self._safe_update()
+            if tab == "train":
+                self._focus_keyboard_listener()
+        report_navigation(self)
 
     def _close_session_stats(self):
         self.page.pop_dialog()
@@ -729,7 +734,8 @@ class PracticePage(ThemeAwarePage, ft.Column):
                     self.timer_text.value = present(compose('{0}:{1:02d}', m, s))
                 else:
                     self.timer_text.value = present(str(whole))
-                self._safe_update()
+                if self.active and self.activity_tab == "train":
+                    self._safe_update()
 
     def _start_timer(self, now: float):
         if self._scramble_error or not self.current_scramble:

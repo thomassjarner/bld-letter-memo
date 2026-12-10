@@ -12,6 +12,7 @@ from core.messages import normalize_language
 from ui.design import build_theme, icon_action
 from ui.feature_icons import feature_icon
 from ui.navigation_motion import route_switcher, set_reduced_motion
+from ui.workspace_navigation import WorkspaceNavigation
 from ui.theme_colors import apply_palette
 from ui.pages.home_page import build_home
 from ui.pages.case_library_page import CaseLibraryPage
@@ -37,7 +38,7 @@ HOME_INDEX, SCHEMES_INDEX, PAIRS_INDEX, SCRAMBLE_INDEX, METHOD_INDEX, PRACTICE_I
 
 
 async def main(page: ft.Page):
-    page.title = "BLD Letter Memo · 2.63.1"
+    page.title = "BLD Letter Memo · 2.64.0"
     page.theme = build_theme()
     page.dark_theme = build_theme(dark=True)
     page.padding = 0
@@ -157,7 +158,7 @@ async def main(page: ft.Page):
             ft.Icon(ft.Icons.VIEW_IN_AR_OUTLINED, size=28, color=ft.Colors.PRIMARY, key="brand_mark"),
             *([] if compact else [ft.Column([
                 ft.Text("BLD Letter Memo", size=16, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
-                ft.Text(tr("Blindfold training · v{0}", "2.63.1"), size=10, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Text(tr("Blindfold training · v{0}", "2.64.0"), size=10, color=ft.Colors.ON_SURFACE_VARIANT),
             ], spacing=1)]),
         ], spacing=9, tight=True)
 
@@ -341,8 +342,15 @@ async def main(page: ft.Page):
         timer_page.set_active(index == TIMER_INDEX)
         practice_page.set_active(index == PRACTICE_INDEX)
         method_page.set_active(index == METHOD_INDEX)
+        history.entered(workspace_names[index])
         if cloud and cloud.ready and index in (HOME_INDEX, SETTINGS_INDEX) and not cloud.differences:
             cloud.request()
+
+    workspace_names = ("home", "letter-schemes", "letter-pairs", "scramble-memo",
+                       "methods", "practice", "timer", "settings")
+    history = WorkspaceNavigation(page, dict(zip(workspace_names, pages)),
+                                  lambda name, **kwargs: navigate_to(workspace_names.index(name), **kwargs))
+    page.on_route_change = lambda e: history.visit(e.route)
 
     def on_resize(e):
         # Reflow the existing timer body for every size change; its keyboard
@@ -360,6 +368,8 @@ async def main(page: ft.Page):
     page.add(ft.Stack([content_area, top_nav, sidebar_nav, popout_panel, popout_button],
                       expand=True, fit=ft.StackFit.EXPAND))
     rebuild_navigation()
+    initial_route = getattr(page, "route", "/")
+    history.visit(initial_route)
 
     if isinstance(page, ft.Page):
         async def read_motion_preference():
@@ -397,7 +407,9 @@ async def main(page: ft.Page):
                 rebuild_navigation()
             cloud.applied = refresh_workspace
             state.on_save_status(cloud.local_saved)
-            if client.returning: navigate_to(SETTINGS_INDEX)
+            # Older clients may report "/" even on the special WCA return URL.
+            if client.returning and initial_route == "/" and current_index == HOME_INDEX:
+                navigate_to(SETTINGS_INDEX)
             await cloud.initialize()
         except Exception:
             settings_page.account.unavailable = message('Could not open cloud sync. Your local workspace is still available.')
@@ -407,7 +419,7 @@ async def main(page: ft.Page):
 
 
 def run():
-    ft.run(main)
+    ft.run(main, route_url_strategy="hash")
 
 
 if __name__ == "__main__":

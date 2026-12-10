@@ -57,9 +57,12 @@ def text_values(control):
     return [c.value for c in walk(control) if isinstance(c, ft.Text)]
 
 
-def mount(style="top_tabs", width=1440):
+def mount(style="top_tabs", width=1440, route="/"):
     page = PageHarness()
     page.width = width
+    page.route = route
+    page.pushes = []
+    page.navigate = page.pushes.append
     repo = MemoryRepository()
     repo.data.navigation_style = style
     with patch.object(app.SharedPreferencesAppDataRepository, "create", AsyncMock(return_value=repo)):
@@ -72,6 +75,71 @@ def click_nav(page, label):
     assert candidates, label
     candidates[0].on_click(None)
     return page.root.controls[0].content
+
+
+def browser_visit(page, route):
+    page.route = route
+    page.on_route_change(SimpleNamespace(route=route))
+    return page.root.controls[0].content
+
+
+def test_history_restores_activity_tabs_and_does_not_add_entries_on_back():
+    page, _ = mount(route="/progressive-memo/stats")
+    hub = page.root.controls[0].content
+    assert hub.mode == "progressive" and hub.progressive.activity_tab == "stats"
+    assert not page.pushes
+    timer = click_nav(page, "Timer")
+    browser_visit(page, "/timer")  # Native acknowledgment, not a second click.
+    timer._select_activity_tab("stats")
+    browser_visit(page, "/timer/stats")
+    click_nav(page, "Timer")
+    assert page.pushes == ["/timer", "/timer/stats"]
+    assert browser_visit(page, "/timer") is timer
+    assert timer.activity_tab == "train"
+    assert browser_visit(page, "/progressive-memo/stats") is hub
+    assert hub.progressive.activity_tab == "stats"
+    assert page.pushes == ["/timer", "/timer/stats"]
+
+
+def test_case_links_use_physical_targets_and_restore_without_edit_or_focus():
+    page, _ = mount(route="/methods/edges/cases/UB/UL")
+    library = page.root.controls[0].content
+    assert (library.kind, library.mode, library.selected_case) == ("edges", "library", "UB:UL")
+    library._browse_case("UL:UB")
+    assert page.pushes == ["/methods/edges/cases/UL/UB"]
+    library._set_mode("trainer", "corners")
+    # Older click acknowledgment arrives after the next click.
+    browser_visit(page, "/methods/edges/cases/UL/UB")
+    assert (library.kind, library.mode) == ("corners", "trainer")
+    browser_visit(page, "/methods/corners/trainer")
+    browser_visit(page, "/methods/edges/cases/UL/UB")
+    assert (library.kind, library.mode, library.selected_case) == ("edges", "library", "UL:UB")
+    assert page.pushes == ["/methods/edges/cases/UL/UB", "/methods/corners/trainer"]
+
+
+def test_first_visit_account_and_scheme_links_and_unknown_locations():
+    page, _ = mount(route="/account")
+    assert isinstance(page.root.controls[0].content, app.SettingsPage)
+    schemes = browser_visit(page, "/letter-schemes/preferences/corners")
+    assert (schemes.selected_category, schemes.preference_section) == ("preferences", "corners")
+    pairs = browser_visit(page, "/letter-pairs/stats")
+    assert pairs.selected_view == "stats" and pairs.tabbar.selected_index == 1
+    assert browser_visit(page, "/not-a-destination").key == "workspace_0"
+    assert page.pushes == []
+
+
+def test_history_during_timing_keeps_the_clock_and_does_not_trap_back():
+    page, _ = mount(route="/timer")
+    timer = page.root.controls[0].content
+    timer.running = True
+    timer.started_at = 19.5
+    timer._select_activity_tab("stats")  # The in-activity toggle remains locked.
+    assert timer.activity_tab == "train"
+    assert browser_visit(page, "/timer/stats") is timer
+    assert timer.activity_tab == "stats"
+    assert browser_visit(page, "/timer") is timer
+    assert timer.activity_tab == "train" and timer.running and timer.started_at == 19.5
+    assert not page.pushes
 
 
 def test_home_has_routes_and_no_embedded_tools():

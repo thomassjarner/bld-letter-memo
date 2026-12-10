@@ -106,6 +106,9 @@ class _ManagedHead(HTMLParser):
 
 def patch_html(source: str, site_url: str) -> str:
     site_url = normalize_site_url(site_url)
+    # Flet publish emits a path strategy by default. GitHub Pages serves the
+    # project index at its base URL; nested workspace links belong in the hash.
+    source = source.replace('flet.routeUrlStrategy="path";', 'flet.routeUrlStrategy="hash";')
     parser = _ManagedHead(source)
     if parser.head_end is None:
         raise ValueError("Published index.html must have a complete <head> section")

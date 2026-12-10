@@ -17,6 +17,7 @@ from data.models import ProgressiveMemoAttempt
 from ui.design import panel
 from core.training_statistics import format_time as _format_centiseconds
 from ui.components.activity_tabs import ActivityHeader
+from ui.routes import report_navigation
 from ui.components.scheme_picker import scheme_picker, sync_picker
 from ui.components.learned_scramble_switch import learned_scramble_switch
 from ui.pages.statistics_page import StatisticsPage
@@ -195,8 +196,8 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
         elif self.active and self.in_attempt:
             self._focus(self.phase == "recall")
 
-    def _select_activity_tab(self, tab):
-        if tab not in {"train", "stats"} or self.in_attempt:
+    def _select_activity_tab(self, tab, *, from_history=False):
+        if tab not in {"train", "stats"} or (self.in_attempt and not from_history):
             self.activity_header.select(self.activity_tab)
             self._update()
             return
@@ -215,6 +216,9 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
             self.body_host.content = present(self.keyboard_listener)
             self.refresh(update=False)
         self._update()
+        if tab == "train" and self.in_attempt:
+            self._focus(self.phase == "recall")
+        report_navigation(self)
 
     def refresh(self, update=True):
         if self.activity_tab == "stats":
@@ -458,7 +462,7 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
 
     async def _tick(self, token):
         while self.active and token == self._generation and self.in_attempt:
-            if self.run.started_at is not None:
+            if self.run.started_at is not None and self.activity_tab == "train":
                 self.clock.value = present(_format_centiseconds(round((time.monotonic() - self.run.started_at) * 100)))
                 self._update()
             await asyncio.sleep(0.2)

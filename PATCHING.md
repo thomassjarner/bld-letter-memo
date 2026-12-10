@@ -1,4 +1,20 @@
-# Update to 2.63.1
+# Update to 2.64.0
+
+Put the ZIP or its extracted folder on your **Desktop** alongside `letterpairscheme-helper-web`. Run:
+
+```sh
+cd ~/Desktop/letterpairscheme-helper-web &&
+release="$HOME/Desktop/bld-letter-memo-web-2.64.0" &&
+{ [ -d "$release" ] || unzip -q "$release.zip" -d "$HOME/Desktop"; } &&
+rsync -a --exclude='/.git/' --exclude='/.github/' --exclude='/cloud/' --exclude='.dev.vars*' "$release/" ./ &&
+git add -- ui scripts/web_metadata.py tests/test_navigation.py tests/test_workspace_routes.py tests/test_web_metadata.py tools/check_browser_navigation.py README.md CHANGELOG.md UI_CHANGES.md PATCHING.md &&
+{ git diff --cached --quiet || git commit -m "Add shareable tabs and browser history"; } &&
+git push origin main
+```
+
+Once GitHub Pages finishes deploying, open a case, copy the address and try it in a new tab. No Worker deployment is needed.
+
+## Previous update (2.63.1)
 
 Put the ZIP or the extracted `bld-letter-memo-web-2.63.1` folder on your **Desktop** alongside `letterpairscheme-helper-web`. Run:
 

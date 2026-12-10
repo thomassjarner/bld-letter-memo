@@ -21,6 +21,7 @@ from ui.components.corner_trainer import CornerTrainer, EdgeTrainer
 from ui.components.scheme_picker import scheme_picker, sync_picker
 from ui.design import panel
 from ui.feature_icons import feature_icon
+from ui.routes import report_navigation
 from ui.theme_colors import ThemeAwarePage, apply_palette
 
 
@@ -412,6 +413,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self._update()
         if self._page() is not None:
             self._page().run_task(self._reveal_case_editor if edit else self._reset_case_scroll, self._navigation_token)
+        report_navigation(self)
 
     async def _reset_case_scroll(self, token):
         if self._viewport[0] < 980:
@@ -920,7 +922,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             return
         self._open_library_case(self._identified)
 
-    def _open_library_case(self, key, algorithm_id=None):
+    def _open_library_case(self, key, algorithm_id=None, *, edit=True):
         self._use_kind(three_style.family_name(key))
         if self.walkthrough is not None: self.walkthrough.set_active(False)
         self.playground_converter.cancel_pending()
@@ -932,7 +934,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self.limit = max(self.limit, min(len(matches), (index // 50 + 1) * 50))
         self.mode = 'library'
         self._loaded_key = self._editor_key = None
-        self.select_case(key, edit=True, algorithm_id=algorithm_id)
+        self.select_case(key, edit=edit, algorithm_id=algorithm_id)
 
     def _open_walkthrough_case(self, part):
         self._trainer_return = False
@@ -998,7 +1000,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self._case_rows = {}
         self.piece_picker.selected = [kind]
 
-    def _set_mode(self, mode, kind=None):
+    def _set_mode(self, mode, kind=None, *, case_id=None):
         self.label_scheme = self.state.data.active_scheme
         if kind is not None and kind != self.kind:
             self._trainer_return = self._walkthrough_return = False
@@ -1015,12 +1017,16 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self._loaded_key = None
         self.error.value = self.notice.value = ''
         if mode == 'overview': self._render_overview()
+        elif mode == 'library' and case_id:
+            self._open_library_case(case_id, edit=False)
+            return
         elif mode == 'library': self._render_library()
         elif mode == 'explorer': self._render_explorer()
         elif mode == 'walkthrough': self._render_walkthrough()
         elif mode == 'trainer': self._render_trainer()
         else: self._render_lesson()
         self._update()
+        report_navigation(self)
 
     def _render_walkthrough(self):
         if self.walkthrough is None:

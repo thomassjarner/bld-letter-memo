@@ -5,6 +5,7 @@ import flet as ft
 
 from ui.design import activity_card, page_heading
 from ui.navigation_motion import route_switcher
+from ui.routes import report_navigation
 from ui.pages.progressive_memo_page import ProgressiveMemoPage
 from ui.theme_colors import ThemeAwarePage
 
@@ -81,6 +82,7 @@ class PracticeHubPage(ThemeAwarePage, ft.Column):
         self.switcher.content = present(self.menu)
         if update and self._mounted():
             self.update()
+        report_navigation(self)
 
     def open_progressive(self, e=None):
         self.mode = "progressive"
@@ -92,6 +94,7 @@ class PracticeHubPage(ThemeAwarePage, ft.Column):
         if self._mounted():
             self.update()
         self.set_active(True)
+        report_navigation(self)
 
     def set_active(self, active):
         self.active = bool(active) and self.mode == "progressive"

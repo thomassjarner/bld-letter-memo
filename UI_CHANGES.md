@@ -1,3 +1,8 @@
+# 2.64.0 · Share a tab or case
+
+- Copy the current address to open the same screen on another device. For example, you can send an edge case from the library or bookmark the Progressive Memo statistics tab.
+- Use the browser arrows to move between destinations. Editing a word, changing a filter, or stepping through cube moves leaves the address and browser history alone.
+
 # 2.63.1 · Timer filter dialog
 
 - The scramble case filters now paint correctly in the web app. Subsets are grouped by their first layer; the count and Apply/Cancel buttons remain visible as the options scroll.

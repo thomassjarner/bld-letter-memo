@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.64.0
+
+- Added shareable addresses for the workspaces, activity statistics, letter scheme and dictionary tabs, and individual corner and edge cases. Browser Back, Forward and refresh restore the destination.
+- Case URLs use physical target stickers and work without a configured scheme. Training answers, private scrambles, filters and playback positions are not written into the URL.
+
 ## 2.63.1
 
 - Fixed a blank gray panel when opening Blind Timer’s scramble case filters. Statuses and target layers now wrap within the dialog, and the matching-case count stays visible while you scroll.

@@ -1,5 +1,6 @@
 from core.messages import message, compose
 from ui.language import present, tr
+from ui.routes import report_navigation
 import flet as ft
 from ui.theme_colors import ThemeAwarePage, show_themed_dialog
 
@@ -551,6 +552,7 @@ class LetterSchemesPage(ThemeAwarePage, ft.Column):
         self.selected_category = "preferences"
         self._refresh_body()
         self.update()
+        report_navigation(self)
 
     # ---- event handlers -----------------------------------------------------
 
@@ -572,6 +574,7 @@ class LetterSchemesPage(ThemeAwarePage, ft.Column):
         self._focused_sticker = None
         field.value = ""
         self.refresh()
+        report_navigation(self)
 
     def _open_rename(self, e=None):
         scheme = self.state.active_scheme
@@ -641,6 +644,7 @@ class LetterSchemesPage(ThemeAwarePage, ft.Column):
         self._focused_sticker = None
         self._refresh_body()
         self.update()
+        report_navigation(self)
 
     def _on_editor_change(self, e):
         self.state.set_letter_scheme_editor(e.control.value)

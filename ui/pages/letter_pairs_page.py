@@ -1,5 +1,6 @@
 from core.messages import message, compose, join_text
 from ui.language import present, tr
+from ui.routes import report_navigation
 import flet as ft
 from ui.components.scheme_picker import scheme_picker, sync_picker
 from ui.theme_colors import ThemeAwarePage, show_themed_dialog
@@ -256,6 +257,7 @@ class LetterPairsPage(ThemeAwarePage, ft.Column):
     def _on_tab_change(self, e):
         self.selected_view = "stats" if int(e.control.selected_index or 0) == 1 else "dictionary"
         self.refresh()
+        report_navigation(self)
 
     def refresh(self, update: bool = True):
         self._sync_filters()

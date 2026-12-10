@@ -105,6 +105,14 @@ def test_republishing_with_renamed_repo_replaces_all_old_share_urls():
     assert SITE_URL not in second
 
 
+def test_published_flet_router_uses_hash_preserving_the_project_base():
+    template = TEMPLATE.replace("</head>", '<script>flet.routeUrlStrategy="path";</script></head>')
+    html = patch_html(template, SITE_URL)
+    assert 'flet.routeUrlStrategy="hash";' in html
+    assert '<base href="/test-repo/">' in html
+    assert patch_html(html, SITE_URL) == html
+
+
 @pytest.mark.parametrize("url", ["relative/path", "file:///app", "https://host/app?q=1",
                                   "https://host/app#memo", "https://user:secret@host/"])
 def test_invalid_share_urls_are_rejected(url):
