@@ -385,12 +385,13 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
             return False
         from core.learned_scrambles import training_context
         records, scheme = self.state.data.corner_case_library, self.state.active_scheme
-        key = training_context(scheme, records)
+        allow_breaks = self.state.data.practice_allow_cycle_breaks
+        key = training_context(scheme, records, allow_cycle_breaks=allow_breaks)
         if not force and self._learned_context == key:
             return False
         self._learned_context = key
         try:
-            self.current_scramble = self.generator.generate(scheme=scheme, learned_records=records)
+            self.current_scramble = self.generator.generate(scheme=scheme, learned_records=records, allow_cycle_breaks=allow_breaks)
             self.error = ""
         except ValueError as ex:
             self.current_scramble = ""

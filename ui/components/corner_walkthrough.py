@@ -59,6 +59,11 @@ class CornerWalkthrough(ThemeAwarePage, ft.Column):
                      ft.DropdownOption('solved', tr('Show solved edges')),
                      ft.DropdownOption('scrambled', tr('Show scrambled edges'))], on_select=self._edge_changed,
             tooltip=tr('Solved-edge preview uses UF and your chosen parity helper. Edges move naturally during each alg.'))
+        self.corner_view = ft.Dropdown(label=tr('Corners'), tooltip=tr('Corner display'), value='scrambled', visible=False, width=220, height=42, dense=True,
+            text_size=12, color=ft.Colors.ON_SURFACE, label_style=ft.TextStyle(size=11, color=ft.Colors.ON_SURFACE_VARIANT),
+            options=[ft.DropdownOption('hidden', tr('Hide corner colors')),
+                     ft.DropdownOption('solved', tr('Show solved corners')),
+                     ft.DropdownOption('scrambled', tr('Show scrambled corners'))], on_select=self._edge_changed)
         self.memo_text = ft.Text(tr('Uses your selected scheme, buffer and cycle-break preferences.'),
                                  size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.memo_row = ft.Row(wrap=True, spacing=8, run_spacing=2)
@@ -73,7 +78,7 @@ class CornerWalkthrough(ThemeAwarePage, ft.Column):
             on_change=self._details_changed)
         self.feedback = ft.Text('', size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.actions = ft.Row([self.play_all_button, self.previous_button, self.next_button,
-                               self.restart_button, self.edge_view], spacing=6, run_spacing=6, wrap=True)
+                               self.restart_button, self.edge_view, self.corner_view], spacing=6, run_spacing=6, wrap=True)
         self.input_area = ft.Container()
         self.step_controls = []
         self._clear(message('Paste a scramble to generate a walkthrough.'), update=False)
@@ -118,6 +123,7 @@ class CornerWalkthrough(ThemeAwarePage, ft.Column):
         if kind == self.kind: return
         self.kind = kind
         self.edge_view.visible = kind == 'corners'
+        self.corner_view.visible = kind == 'edges'
         if (self.scramble.value or '').strip(): self.generate()
         else: self._clear(message('Paste a scramble to generate a walkthrough.'), update=False)
 
@@ -252,8 +258,9 @@ class CornerWalkthrough(ThemeAwarePage, ft.Column):
 
     def _load_viewer(self, index=0, boundary=None, component_boundary=None):
         plan = self.plan
-        initial = walkthrough_initial(plan, self.edge_view.value)
+        initial = walkthrough_initial(plan, (self.corner_view if self.kind == 'edges' else self.edge_view).value)
         self.viewer.edge_colors = self.kind == 'edges' or self.edge_view.value != 'hidden'
+        self.viewer.corner_colors = self.kind == 'corners' or self.corner_view.value != 'hidden'
         scheme = LetterScheme.from_dict(plan.scheme_name, plan.scheme_snapshot)
         targets = {stage.label: (step.first, step.second)
                    for stage, step in zip(plan.algorithm.stages, plan.steps)}
@@ -326,6 +333,7 @@ class CornerWalkthrough(ThemeAwarePage, ft.Column):
         if kind:
             self.kind = kind
             self.edge_view.visible = kind == 'corners'
+            self.corner_view.visible = kind == 'edges'
         self.scheme_name = scheme_name
         self.scramble.value = source
         self.generate()
@@ -342,7 +350,7 @@ class CornerWalkthrough(ThemeAwarePage, ft.Column):
         self.input_area.padding = None if wide else ft.Padding.only(top=6)
         self.input_area.content = (present(ft.Row([self.scramble, self.generate_button], spacing=10) if wide else ft.Column([self.scramble, self.generate_button], spacing=8, tight=True)))
         self.input_area.height = 62 if wide else None
-        self.edge_view.width = min(220, width - 24)
+        self.edge_view.width = self.corner_view.width = min(220, width - 24)
         if wide:
             available = height - self.input_area.height - 42 - self.spacing * 2
             left_width = round((width - 10) * .54)

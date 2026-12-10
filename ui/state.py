@@ -272,6 +272,10 @@ class AppState:
         self.data.simultaneous_moves = bool(enabled)
         self._save(notify=False)
 
+    def set_practice_cycle_breaks(self, enabled: bool) -> None:
+        self.data.practice_allow_cycle_breaks = bool(enabled)
+        self._save(notify=False)
+
     def set_progressive_memo_constraint(self, name: str, enabled: bool) -> None:
         fields = {"allow_navigation": "progressive_memo_allow_navigation",
                   "show_overview": "progressive_memo_show_overview"}

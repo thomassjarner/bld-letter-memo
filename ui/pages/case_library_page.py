@@ -10,6 +10,7 @@ from core.algorithm_analysis import analyze_algorithm
 from core.corner_algorithms import (QUALITY_NOTICE, variant_source, builtin_algorithms, display_builtin_algorithms,
                                     catalog_metadata, case_source_url)
 from core import three_style
+from core.case_metrics import shortest_listed
 from core.corner_cases import BASE_ALG, corner_cases, identify_case
 from core.three_style import case_letters
 from data.models import CornerCaseRecord
@@ -91,10 +92,21 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             on_select=lambda e: self._filter_changed())
         self.favorites = ft.Checkbox(label=tr('Favorites only'), value=False, visual_density=ft.VisualDensity.COMPACT,
             label_style=ft.TextStyle(size=12), on_change=lambda e: self._filter_changed())
+        self.case_sort = dropdown(label=message('Sort cases'), tooltip=tr('Sort cases'), value='default', height=40, dense=True,
+            options=[ft.DropdownOption('default', tr('Sticker order')), ft.DropdownOption('moves', tr('Fewest moves first'))],
+            on_select=lambda e: self._filter_changed())
+        self.setup_filter = dropdown(label=message('Setup moves'), tooltip=tr('Setup moves'), value='all', height=40, dense=True,
+            options=[ft.DropdownOption('all', tr('Any setup length'))], on_select=lambda e: self._filter_changed())
         self.filter_more = ft.ExpansionTile(title=ft.Text(tr('More filters'), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
             dense=True, min_tile_height=34, tile_padding=0, maintain_state=True,
-            expanded_cross_axis_alignment=ft.CrossAxisAlignment.START,
-            controls=[self.status_filter, ft.Row([self.favorites], tight=True)],
+            expanded_cross_axis_alignment=ft.CrossAxisAlignment.STRETCH,
+            controls_padding=ft.Padding.only(top=6, bottom=4),
+            controls=[ft.Column([self.case_sort, self.setup_filter,
+                      ft.Text(tr('Based on the shortest listed alg.'),
+                              tooltip=tr('Uses the shortest listed algorithm for each case. Ties follow library order.'),
+                              size=11, color=ft.Colors.ON_SURFACE_VARIANT),
+                      self.status_filter, ft.Row([self.favorites], tight=True)],
+                      horizontal_alignment=ft.CrossAxisAlignment.STRETCH, spacing=7, tight=True)],
             on_change=self._filter_expanded)
         self.case_list = ft.ListView(height=320, spacing=2, scroll=ft.ScrollMode.ALWAYS)
         self.list_meta = ft.Text('', size=11, height=16, color=ft.Colors.ON_SURFACE_VARIANT)
@@ -277,8 +289,28 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
                 letters = case_letters(case, self.scheme)
                 display = self.state.get_pair_display(letters) if '?' not in letters else compose('{0} / {1}', case.first, case.second)
                 if search not in compose('{0} {1} {2} {3} {4}', case.id, case.first, case.second, display, letters).casefold(): continue
+            if self.setup_filter.value != 'all':
+                setup = shortest_listed(case.id, records.get(case.id)).setup
+                if self.setup_filter.value != ('unknown' if setup is None else str(setup)): continue
             matches.append(case)
+        if self.case_sort.value == 'moves':
+            matches.sort(key=lambda c: shortest_listed(c.id, records.get(c.id)).moves)
         return matches
+
+    def _metric_browser(self):
+        return self.case_sort.value == 'moves' or self.setup_filter.value != 'all'
+
+    def _browse_case(self, key, *, edit=False):
+        choice = shortest_listed(key, self.state.data.corner_case_library.get(key)) if self._metric_browser() else None
+        self.select_case(key, edit=edit, algorithm_id=choice.algorithm_id if choice else None)
+
+    def _setup_options(self):
+        lengths = {shortest_listed(k, self.state.data.corner_case_library.get(k)).setup for k in self.cases}
+        keys = ('all', *(str(n) for n in sorted(n for n in lengths if n is not None)),
+                *(('unknown',) if None in lengths else ()))
+        if tuple(o.key for o in self.setup_filter.options) != keys:
+            self.setup_filter.options = [ft.DropdownOption(k, tr('Any setup length') if k == 'all' else
+                tr('Setup unknown') if k == 'unknown' else tr('No setup') if k == '0' else k) for k in keys]
 
     def _update_target_options(self):
         family = three_style.family(self.kind)
@@ -301,6 +333,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self.search.value = ''
         self.subset.value = self.first_target.value = self.second_target.value = self.status_filter.value = 'all'
         self.favorites.value = False
+        self.case_sort.value, self.setup_filter.value = 'default', 'all'
 
     def _clear_filters(self, e=None):
         self._reset_filter_values()
@@ -313,6 +346,8 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
 
     def _filter_expanded(self, e):
         self.filter_more.expanded = e.data is True or str(e.data).lower() == 'true'
+        if self.filter_more.expanded:
+            self._setup_options()
         self._layout()
         self._update()
 
@@ -323,10 +358,12 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
 
     def _render_list(self):
         self._update_target_options()
+        if self.filter_more.expanded:
+            self._setup_options()
         matches = self.filtered_cases()
         self.match_count = len(matches)
         learned = sum(r.status == 'learned' for key, r in self.state.data.corner_case_library.items() if key in self.cases)
-        self.clear_filters.visible = bool(self.search.value or self.favorites.value or any(
+        self.clear_filters.visible = bool(self._metric_browser() or self.search.value or self.favorites.value or any(
             f.value != 'all' for f in (self.subset, self.first_target, self.second_target, self.status_filter)))
         self.list_meta.tooltip = tr('{0} matching · {1} / {2} learned', len(matches), learned, len(self.cases))
         self.list_meta.value = present(message('{0} matching', len(matches)) if self.clear_filters.visible else self.list_meta.tooltip)
@@ -342,12 +379,16 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
                 row = ft.Container(ft.TextButton(content=ft.Row([
                     ft.Column([label, meta], spacing=1, expand=True), icon,
                 ], spacing=4), style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=8, vertical=4)),
-                    on_click=lambda e, key=case.id: self.select_case(key)), height=40,
+                    on_click=lambda e, key=case.id: self._browse_case(key)), height=40,
                     key=f'case-row-{case.id}', border_radius=6)
                 self._case_rows[case.id] = row, label, meta, icon
             row, label, meta, icon = self._case_rows[case.id]
             label.value = present(self._label(case))
             meta.value = present(compose('{0} → {1} · {2}', case.first, case.second, message(record.status)))
+            if self._metric_browser():
+                metric = shortest_listed(case.id, record)
+                setup = message('Setup unknown') if metric.setup is None else message('No setup') if not metric.setup else message('Setup: {0}', metric.setup)
+                meta.value = tr('{0} → {1} · {2} moves · {3}', case.first, case.second, metric.moves, setup)
             icon.icon = ft.Icons.STAR if record.favorite else ft.Icons.CHECK_CIRCLE if record.status == 'learned' else ft.Icons.CHEVRON_RIGHT
             row.bgcolor = ft.Colors.PRIMARY_CONTAINER if case.id == self.selected_case else ft.Colors.TRANSPARENT
             rows.append(row)
@@ -674,7 +715,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             self._update()
             return
         alternatives = [c for c in matches if c.id != self.selected_case] or matches
-        self.select_case(random.choice(alternatives).id, edit=True)
+        self._browse_case(random.choice(alternatives).id, edit=True)
 
     def _playground_input_changed(self, converter):
         if self.mode == 'explorer': self._update_playground_analysis()
@@ -943,14 +984,15 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         three_style.family(kind)  # Validate before changing navigation state.
         if self.trainer is not None:
             self.trainer.set_active(False)
-        fields = (self.search, self.subset, self.first_target, self.second_target, self.status_filter, self.favorites)
+        fields = (self.search, self.subset, self.first_target, self.second_target, self.status_filter, self.favorites,
+                  self.case_sort, self.setup_filter)
         self._destinations[self.kind] = (self.selected_case, self.selected_algorithm, self.limit,
                                          tuple(f.value for f in fields))
         self.kind = kind
         self.trainer = self._trainers.get(kind)
         self._cases = self._target_options_key = self._editor_key = self._loaded_key = None
         self.selected_case, self.selected_algorithm, self.limit, values = self._destinations.get(
-            kind, (None, '', 50, ('', 'all', 'all', 'all', 'all', False)))
+            kind, (None, '', 50, ('', 'all', 'all', 'all', 'all', False, 'default', 'all')))
         for field, value in zip(fields, values): field.value = value
         self.hidden = self.notes_open = False
         self._case_rows = {}
@@ -1114,7 +1156,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         sidebar_width, gap, padding = 244, 10, 10
         detail_width = width - sidebar_width - gap if wide else width
         inner_width = detail_width - padding * 2
-        self.case_list.height = max(72, available - 336 - (96 if self.filter_more.expanded else 0)) if wide else 180
+        self.case_list.height = max(72, available - 336 - (236 if self.filter_more.expanded else 0)) if wide else 180
         sidebar_content = ft.Column([self.search, self.subset, self.first_target, self.second_target,
             self.filter_more, self.list_summary, self.case_list, self.more_button], spacing=6, tight=True)
         if wide and inner_width >= 760:

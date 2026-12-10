@@ -1,3 +1,11 @@
+# 2.63.0 · Choose what to practice
+
+- The sliders beside the Blind Timer practice switch open a compact filter panel. Counts update as you edit; Apply starts using those filters and Cancel leaves the scramble alone.
+- Settings has a shared **Allow cycle breaks** switch under **Filtered practice scrambles**, off by default.
+- In Scramble walkthrough, **Edges** has a **Corners** display menu to mirror the **Edges** menu in corner analysis.
+- The playback tracker groups the complete inner commutator together. Components pauses at the boundaries between setup, commutator and undo setup.
+- **More filters** in both case libraries offers **Fewest moves first** and **Setup moves**. Matching rows show the shortest listed algorithm’s move and setup counts.
+
 # 2.62.0 · Practice learned cases
 
 - Blind Timer and Progressive Memo have a **Learned cases only** switch next to the scramble. The timer keeps its regular scramble navigation, with a second row on smaller screens.

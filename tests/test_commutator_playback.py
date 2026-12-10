@@ -21,6 +21,20 @@ from ui.components.algorithm_cube import AlgorithmCube
 SOURCE = "[R': [U2, R' D' R]]"
 
 
+@pytest.mark.parametrize('source, expected', [
+    ('[R: [U: [F,D]]]', ['Setup','Commutator','Undo setup']),
+    ("R U [F, D] U' R'", ['Setup','Commutator','Undo setup']),
+    ("[M', U2']", ['Commutator']),
+    ("[R U: [F, D]]'", ['Setup','Commutator','Undo setup'])])
+def test_coarse_study_keeps_the_entire_inner_bracket_and_its_inverses_together(source, expected):
+    study = commutator_study(source, grouped=True)
+    assert [c.label for c in study.components] == expected
+    assert study.moves == parse_algorithm(source).moves and all(m.references for m in study.tracked)
+    if source.startswith('[R: [U:'):
+        body = study.components[1]
+        assert study.moves[body.start:body.end] == parse_algorithm('[U: [F,D]]').moves
+
+
 @pytest.mark.parametrize('source', [
     '[R,U]', "f:[U2,R' D' R]", "[x:[R':[U2,R' D' R]]]", "[R,U]'",
     '([R,U])2', "([R,U])2'", "R [U,Fw2] R'", '[R: U2 M2]',
@@ -106,7 +120,7 @@ def test_component_mode_pauses_after_each_complete_part_and_keeps_both_trackers_
             assert active_tokens(cube)
             assert sum(s.style.decoration == ft.TextDecoration.UNDERLINE for s in cube.move_text.spans) == 1
             assert clock[0] == pytest.approx(component.end * .6)
-            if component.label == 'B': assert cube.index - start == 3  # No pause after each individual move.
+            if component.label == 'Commutator': assert cube.index - start == 8  # Both inverse arms play through.
             if cube.index < len(cube.algorithm.moves):
                 assert cube.continue_button.visible and cube.stage_status.visible
                 fake = SimpleNamespace(run_task=Mock())
@@ -119,16 +133,16 @@ def test_component_mode_pauses_after_each_complete_part_and_keeps_both_trackers_
 
 def test_undo_phase_highlights_the_corresponding_written_move_in_reverse_order_and_full_mode_tracks_merged_turns():
     cube = AlgorithmCube();cube.load(SOURCE);enable_components(cube)
-    undo_b = next(c[0] for c in cube._components if c[0].label == 'Undo B')
-    cube.seek(undo_b.start)
-    assert active_tokens(cube) == ['R'] and 'Undo B' in cube.component_status.value
+    body = next(c[0] for c in cube._components if c[0].label == 'Commutator')
+    cube.seek(body.end - 3)
+    assert active_tokens(cube) == ['R'] and 'Commutator' in cube.component_status.value
     assert cube.algorithm.moves[cube.index] == "R'"
-    cube.seek(undo_b.start + 1)
+    cube.seek(body.end - 2)
     assert active_tokens(cube) == ["D'"] and cube.algorithm.moves[cube.index] == 'D'
     cube.playback_mode.value = 'full';cube._change_playback_mode()
     cube.seek(len(cube.algorithm.moves) - 1)
     assert cube.algorithm.moves[cube.index] == 'R2'
-    assert 'Undo B + Undo setup' in cube.component_status.value and len(active_tokens(cube)) == 2
+    assert 'Commutator + Undo setup' in cube.component_status.value and len(active_tokens(cube)) == 2
 
 
 def test_simultaneous_moves_group_inside_a_component_and_never_join_across_component_boundaries():
@@ -136,7 +150,7 @@ def test_simultaneous_moves_group_inside_a_component_and_never_join_across_compo
     assert [s.caption for s in cube._steps] == ['(U D)','(R L)',"(D' U')","(L' R')"]
     for beat in cube._steps:
         assert any(c[0].start <= beat.start < beat.end <= c[0].end for c in cube._components)
-    cube.load('[U,D]');assert cube.component_mode and len(cube._steps) == 4
+    cube.load('[U,D]');assert cube.component_mode and len(cube._steps) == 2
 
 
 @pytest.mark.parametrize('buffer', ['UFR','LUB'])
@@ -189,13 +203,13 @@ def test_mixed_walkthroughs_keep_unknown_algorithms_as_one_component_and_continu
     alg = Algorithm(' '.join(moves), moves, (Stage('One',0,3),Stage('Two',3,len(moves))))
     cube = AlgorithmCube();cube.load(alg, preserve_stages=True, stage_notations={'One':None,'Two':'[R,U]'})
     enable_components(cube)
-    assert len(cube._components) == 5 and cube.component_status.value == 'Algorithm · moves only'
+    assert len(cube._components) == 2 and cube.component_status.value == 'Algorithm · moves only'
     async def sleep(delay): pass
     with patch('ui.components.algorithm_cube.asyncio.sleep', side_effect=sleep):
         asyncio.run(cube._play(cube._token, len(moves)))
         assert cube.index == 3 and cube._boundary_stage.label == 'One'
         asyncio.run(cube._play(cube._token, len(moves)))
-    assert cube.index == 4 and cube._boundary_component[0].label == 'A'
+    assert cube.index == len(moves) and cube._boundary_component[0].label == 'Commutator'
     assert cube.notation_text.visible and cube.states[-1] == algorithm_states(alg)[-1]
 
 
@@ -203,7 +217,7 @@ def test_fully_cancelled_commutators_still_offer_written_component_study_without
     cube = AlgorithmCube();cube.load('[R,R]')
     assert not cube.algorithm.moves and cube.component_status.value == 'Identity · no moves'
     enable_components(cube)
-    assert cube.algorithm.moves == ('R','R',"R'","R'") and len(cube._components) == 4
+    assert cube.algorithm.moves == ('R','R',"R'","R'") and len(cube._components) == 1
     assert cube.states[-1] == cube.states[0]
 
 
@@ -216,7 +230,7 @@ def test_component_choice_survives_an_empty_playground_and_applies_to_the_lesson
     view.playground_converter.load(SOURCE, notify=True)
     assert cube.component_mode and cube.notation_text.visible and cube._components
     view._set_mode('lesson')
-    assert cube.component_mode and [c[0].label for c in cube._components] == ['A','B','Undo A','Undo B']
+    assert cube.component_mode and [c[0].label for c in cube._components] == ['Commutator']
     assert repo.data.to_dict() == before
 
 
@@ -245,6 +259,7 @@ def test_notation_and_component_controls_follow_the_palette_and_keep_the_cube_vi
     assert cube.playback_mode.color == ('#F0F4F3' if dark else '#182B25')
     assert cube.notation_text.visible and cube.component_status.visible
     assert all(s.style.color.startswith('#') for s in cube.notation_text.spans)
-    b = next(c[0] for c in cube._components if c[0].label == 'B')
+    b = next(c[0] for c in cube._components if c[0].label == 'Commutator')
     cube.seek(b.start);cube._update()
-    assert cube.component_status.color == ('#FFD08A' if dark else '#825000')
+    from data.color_themes import light_theme
+    assert cube.component_status.color == ('#6DD8C3' if dark else light_theme(repo.data.light_theme).colors['primary'])

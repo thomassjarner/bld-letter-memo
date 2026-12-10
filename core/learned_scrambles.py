@@ -23,17 +23,25 @@ def learned_keys(records, category='all'):
     return tuple(sorted(keys))
 
 
-def training_context(scheme, records, category='all'):
+def eligible_keys(records, category='all', case_filters=None):
+    if case_filters is None:
+        return learned_keys(records, category)
+    from core.corner_trainer import matching_cases
+    return tuple(case.id for kind in ('corners', 'edges') if category in ('all', kind)
+                 for case in matching_cases(case_filters[kind], records, kind))
+
+
+def training_context(scheme, records, category='all', *, allow_cycle_breaks=False, case_filters=None):
     """Only inputs that change the natural trace or the learned set invalidate a queue."""
-    keys = learned_keys(records, category)
+    keys = eligible_keys(records, category, case_filters)
     if scheme is None:
-        return (None, keys)
+        return (None, keys, allow_cycle_breaks)
     kinds = {three_style.family_name(k) for k in keys}
     settings = tuple((k, cat.buffer_sticker or cat.buffer_piece, tuple(cat.cycle_break_priority),
                       tuple(sorted(cat.cycle_break_stickers.items())), cat.orientation_memo)
                      for k in sorted(kinds) for cat in (getattr(scheme,k),))
     return (scheme.name, scheme.memo_up, scheme.memo_front, scheme.scramble_from_own_orientation,
-            settings, keys)
+            settings, keys, allow_cycle_breaks)
 
 
 def _select(pool, count, rng, disjoint):
@@ -61,10 +69,11 @@ def _state(choices, frames):
     return state
 
 
-def _learned_solve(state, scheme, records, pools):
+def _learned_solve(state, scheme, records, pools, allow_cycle_breaks):
     for kind, pool in pools.items():
         plan = plan_for_state(state, scheme, records, kind)
         if (not plan.steps or plan.parity_target or plan.remaining_twists or
+                (not allow_cycle_breaks and plan.trace_field('cycle_breaks')) or
                 any(part.case_id not in pool for step in plan.steps for part in step.parts)):
             return False
     return True
@@ -92,18 +101,22 @@ def _face_setup(choices, frames):
     return ' '.join(simplify_moves(moves))
 
 
-def generate_learned(category, rng, scheme, records):
+def generate_learned(category, rng, scheme, records, *, allow_cycle_breaks=False, case_filters=None):
     if category not in ('corners','edges','all'):
         raise ValueError('Unknown piece type')
     if scheme is None:
         raise ValueError(message('Choose a letter scheme first.'))
-    keys = learned_keys(records, category)
+    keys = eligible_keys(records, category, case_filters)
     if not keys:
+        if case_filters is not None:
+            raise ValueError(message('No cases match these filters. Change your filters or use a regular scramble.'))
         raise ValueError({
             'corners': message('Mark a corner case as Learned in Method Library first.'),
             'edges': message('Mark an edge case as Learned in Method Library first.'),
             'all': message('Mark a corner or edge case as Learned in Method Library first.'),
         }[category])
+    unverified = (message('Could not verify a scramble with these case filters and this scheme.') if case_filters is not None
+                  else message('Could not verify a learned-only scramble for this scheme.'))
     pools, frames, counts = {}, {}, {}
     for kind in ('corners','edges'):
         pool = tuple(k for k in keys if three_style.family_name(k)==kind)
@@ -118,17 +131,17 @@ def generate_learned(category, rng, scheme, records):
     # Overlaps can create secondary cycles. Accept them only when the user's
     # actual cycle-break order still uses learned cases. Disjoint pairs form
     # one buffer cycle per piece type and work even with a single learned case.
-    for disjoint in ((False, True) if any(n>1 for n in counts.values()) else (True,)):
+    for disjoint in ((False, True) if allow_cycle_breaks and any(n>1 for n in counts.values()) else (True,)):
         choices = {k:_select(p,counts[k],rng,disjoint) for k,p in pools.items()}
         state = _state(choices,frames)
         try:
-            if state != SOLVED and _learned_solve(state,scheme,records,pools):
+            if state != SOLVED and _learned_solve(state,scheme,records,pools,allow_cycle_breaks):
                 break
         except ValueError:
             if disjoint:
                 raise
     else:
-        raise ValueError(message('Could not verify a learned-only scramble for this scheme.'))
+        raise ValueError(unverified)
 
     def checked(relative):
         source = in_scramble_frame(relative, scheme)
@@ -142,4 +155,4 @@ def generate_learned(category, rng, scheme, records):
         if source: return source
     source = checked(_face_setup(choices,frames))
     if source: return source
-    raise ValueError(message('Could not verify a learned-only scramble for this scheme.'))
+    raise ValueError(unverified)

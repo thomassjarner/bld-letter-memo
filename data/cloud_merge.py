@@ -49,7 +49,9 @@ def identify(value):
 def validate(value):
     # Never silently 'upgrade' an unknown remote format by dropping fields
     # via the intentionally forgiving local backup importer.
-    if not isinstance(value, dict) or value.get("version") != CURRENT_VERSION or set(value) != set(AppData().to_dict()):
+    if (not isinstance(value, dict) or value.get("version") != CURRENT_VERSION or
+            set(value) - {'practice_allow_cycle_breaks'} != set(AppData().to_dict()) or
+            ('practice_allow_cycle_breaks' in value and value['practice_allow_cycle_breaks'] is not True)):
         raise ValueError(message('This cloud workspace needs a different app version. Nothing was replaced.'))
     if AppData.from_dict(value).to_dict() != value:
         raise ValueError(message('The cloud workspace could not be read without changing data. Nothing was replaced.'))

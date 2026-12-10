@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.63.0
+
+- Blind Timer can generate scrambles from chosen learning statuses, target layers, individual targets and favorites, independently for corners and edges. A saved Settings switch controls whether filtered practice in Blind Timer and Progressive Memo may require cycle breaks.
+- Scramble walkthrough offers hidden, solved or scrambled corners during edge analysis and preserves the playhead when changing displays.
+- The cube groups a commutator into setup, the entire inner bracket, and undo setup. Half-turn directions and the listed execution remain available.
+- Both case libraries can sort by the shortest listed execution and filter by its setup length. Ranked results preview that algorithm without changing the saved preference.
+
 ## 2.62.0
 
 - Choose **Learned cases only** in Blind Timer or Progressive Memo. Scrambles use real face turns and are verified against the active scheme's buffers, cycle breaks and learned 3-style case directions. Focused timer sessions use only that piece type; in a full scramble, piece types without learned cases stay solved.

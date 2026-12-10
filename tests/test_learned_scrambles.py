@@ -92,5 +92,8 @@ def test_secondary_cycle_is_kept_only_if_the_actual_cycle_break_pair_is_learned(
         assert check(source, scheme, records, {'edges'}) == ['DB:FR']
         records.update(learned('UL:FR'))
         source = gen.generate(category='edges', scheme=scheme, learned_records=records)
+        assert check(source, scheme, records, {'edges'}) == ['DB:FR']
+        assert not build_plan(source, scheme, records, 'edges').trace.edge_cycle_breaks
+        source = gen.generate(category='edges', scheme=scheme, learned_records=records, allow_cycle_breaks=True)
         assert check(source, scheme, records, {'edges'}) == ['UL:FR', 'DB:FR']
         assert build_plan(source, scheme, records, 'edges').trace.edge_cycle_breaks

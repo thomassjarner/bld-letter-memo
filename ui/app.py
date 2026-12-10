@@ -37,7 +37,7 @@ HOME_INDEX, SCHEMES_INDEX, PAIRS_INDEX, SCRAMBLE_INDEX, METHOD_INDEX, PRACTICE_I
 
 
 async def main(page: ft.Page):
-    page.title = "BLD Letter Memo · 2.62.0"
+    page.title = "BLD Letter Memo · 2.63.0"
     page.theme = build_theme()
     page.dark_theme = build_theme(dark=True)
     page.padding = 0
@@ -157,7 +157,7 @@ async def main(page: ft.Page):
             ft.Icon(ft.Icons.VIEW_IN_AR_OUTLINED, size=28, color=ft.Colors.PRIMARY, key="brand_mark"),
             *([] if compact else [ft.Column([
                 ft.Text("BLD Letter Memo", size=16, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
-                ft.Text(tr("Blindfold training · v{0}", "2.62.0"), size=10, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Text(tr("Blindfold training · v{0}", "2.63.0"), size=10, color=ft.Colors.ON_SURFACE_VARIANT),
             ], spacing=1)]),
         ], spacing=9, tight=True)
 
@@ -387,6 +387,7 @@ async def main(page: ft.Page):
                 settings_page.dark_mode_switch.value = state.data.dark_mode
                 settings_page.navigation_style_dropdown.value = state.data.navigation_style
                 settings_page.simultaneous_moves_switch.value = state.data.simultaneous_moves
+                settings_page.cycle_break_switch.value = state.data.practice_allow_cycle_breaks
                 settings_page.rating_mode_dropdown.value = state.data.letter_pair_rating_mode
                 settings_page.rating_levels_dropdown.value = str(state.data.rating_color_levels)
                 settings_page._rebuild_rating_palette()

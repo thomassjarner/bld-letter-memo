@@ -46,6 +46,7 @@ class AlgorithmCube(ft.Column):
         self.targets = ()
         self.buffer = 'UFR'
         self.edge_colors = True
+        self.corner_colors = True
         self.affected = None
         self.yaw, self.pitch = -.62, .45
         self.playing = False
@@ -110,7 +111,7 @@ class AlgorithmCube(ft.Column):
             content_padding=ft.Padding.symmetric(horizontal=8, vertical=3),
             color=ft.Colors.ON_SURFACE, visible=False,
             options=[ft.DropdownOption('full', tr('Full alg')), ft.DropdownOption('components', tr('Components'))],
-            tooltip=tr('Components pauses after each written commutator part. Switching mode restarts the current alg.'),
+            tooltip=tr('Pause after setup, the whole commutator, and undo setup. Switching mode restarts the current alg.'),
             on_select=self._change_playback_mode)
         self.move_text = ft.Text('', size=14, font_family='monospace', color=ft.Colors.ON_SURFACE)
         self.notation_text = ft.Text('', size=13, font_family='monospace', selectable=True,
@@ -190,7 +191,7 @@ class AlgorithmCube(ft.Column):
         for parent in parents:
             moves = self.original_algorithm.moves[parent.start:parent.end]
             source = ((stage_notations or {}).get(parent.label) if stage_notations is not None else join_text(' ', moves)) if preserve_stages else self.original_algorithm.source
-            study = commutator_study(source) if source else None
+            study = commutator_study(source, grouped=True) if source else None
             self._studies[parent.label] = study if align_notation(study, moves) is not None else None
         available = any(self._studies.values()) and sum(
             len(self._studies[p.label].moves) if self._studies.get(p.label) else p.end - p.start for p in parents) <= 4800
@@ -220,6 +221,9 @@ class AlgorithmCube(ft.Column):
         moves, stages = [], []
         for parent in parents:
             study = self._studies.get(parent.label)
+            if study and self.structure_switch.value and not self.component_mode and not self._preserve_stages:
+                # Detailed A/B stages are available when explicitly requested.
+                study = commutator_study(study.source)
             local = base.moves[parent.start:parent.end]
             start = len(moves) if self.component_mode else parent.start
             if self.component_mode and study:
@@ -317,7 +321,7 @@ class AlgorithmCube(ft.Column):
             mode=self.mode_picker.value, yaw=self.yaw, pitch=self.pitch,
             letters=self.letter_switch.value, focus=self.focus_switch.value,
             targets=self.targets, affected=self.affected, moving=self._moving, fraction=self._fraction,
-            edge_colors=self.edge_colors, buffer=self.buffer, highlight_stickers=highlights)
+            edge_colors=self.edge_colors, corner_colors=self.corner_colors, buffer=self.buffer, highlight_stickers=highlights)
         self._painter.draw(tiles, net=self.mode_picker.value == '2D')
         caption_key = (id(self.algorithm), self.index, self.simultaneous_moves, self._boundary_stage, self._boundary_component)
         if caption_key != self._caption_key:
@@ -394,6 +398,7 @@ class AlgorithmCube(ft.Column):
             for m in study.tracked[study.components[i].start:study.components[i].end]))
         labels = join_text(' + ', (study.components[i].label for i in sorted(owners))) or message('Execution move')
         def part_color(label):
+            if label == message('Commutator'): return ft.Colors.PRIMARY
             role = label.removeprefix(message('Undo ')).split(' · ')[0]
             return ft.Colors.PRIMARY if role == 'A' else ft.Colors.TERTIARY if role == 'B' else ft.Colors.ON_SURFACE_VARIANT
         colors = {ref: part_color(c.label) for c in study.components

@@ -107,7 +107,7 @@ def _turn_layers(moves):
 
 def project_cube(state, width, height, *, scheme=None, mode='3D', yaw=-.62, pitch=.45,
                  letters=True, focus=True, targets=(), affected=None, moving=None, fraction=0,
-                 edge_colors=True, buffer='UFR', highlight_stickers=None):
+                 edge_colors=True, buffer='UFR', highlight_stickers=None, corner_colors=True):
     involved = (affected if affected is not None else {PIECES[s] for s in (buffer, *targets)} if targets else ())
     # The public projection also accepts sticker names, as well as precomputed piece sets.
     involved = {frozenset(s) for s in involved} if focus and involved else ()
@@ -117,7 +117,7 @@ def project_cube(state, width, height, *, scheme=None, mode='3D', yaw=-.62, pitc
     buffer_piece = PIECES.get(buffer)
     def sticker(home, points):
         piece = PIECES[home]
-        concealed = not edge_colors and len(home) == 2
+        concealed = (not edge_colors and len(home) == 2) or (not corner_colors and len(home) == 3)
         fill, fg = (('#35403C', '#F0F4F3') if concealed else
                     inks[home[0], bool(involved and len(home)>1 and piece not in involved)])
         label = ''

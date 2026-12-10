@@ -270,14 +270,32 @@ def edge_parity_pair(scheme):
     return 'UF', helper if helper and helper != 'UF' else 'UR'
 
 
-def walkthrough_initial(plan, edge_view='scrambled'):
+def walkthrough_initial(plan, other_pieces='scrambled'):
     """A display-only state; never modify the scramble or the saved scheme."""
     initial = dict(plan.initial)
-    if plan.category == 'corners' and edge_view == 'solved':
+    if other_pieces != 'solved':
+        return initial
+    if plan.category == 'corners':
         for position, home in SOLVED.items():
             if len(home) == 2: initial[position] = home
         scheme = LetterScheme.from_dict(plan.scheme_name, plan.scheme_snapshot)
         pair = edge_parity_pair(scheme)
         if plan.parity_target and pair:
             initial = _memo_swap_edge_identities(initial, *pair)
+    else:
+        # Show the corners after their paired shots. On odd scrambles their
+        # one outstanding swap preserves the physical parity of the real edges.
+        corners = SOLVED
+        if _odd_corners(initial):
+            cat = LetterScheme.from_dict(plan.scheme_name, plan.scheme_snapshot).corners
+            buffer, target = 'UFR', 'UBL'
+            chosen = cat.buffer_sticker or cat.buffer_piece
+            if chosen in CORNER_STICKER_ORDER:
+                targets, _, _, flags, _ = _trace_category(initial, cat, CORNER_STICKER_ORDER,
+                    CORNER_PIECES, STANDARD_CORNER_PRIORITY, STANDARD_CORNER_STICKER, None)
+                ordinary = [s for s, flip in zip(targets, flags) if not flip]
+                if len(ordinary) % 2:
+                    buffer, target = chosen, ordinary[-1]
+            corners = corner_shot(SOLVED, buffer, target)
+        initial.update({p: corners[p] for p, s in SOLVED.items() if len(s) == 3})
     return initial

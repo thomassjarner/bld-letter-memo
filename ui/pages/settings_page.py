@@ -100,6 +100,12 @@ class SettingsPage(ThemeAwarePage, ft.Column):
                                      size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         general = panel(ft.Column([section_title(message('General'), ft.Icons.SETTINGS_OUTLINED),
                                   self.language_picker, self.language_hint], spacing=8, tight=True))
+        self.cycle_break_switch = ft.Switch(label=tr('Allow cycle breaks'), value=self.state.data.practice_allow_cycle_breaks,
+            label_text_style=ft.TextStyle(size=13), on_change=lambda e: self.state.set_practice_cycle_breaks(e.control.value))
+        practice = panel(ft.Column([section_title(message('Filtered practice scrambles'), ft.Icons.TUNE),
+            self.cycle_break_switch,
+            ft.Text(tr('Off: follow the buffer without a cycle break. On: cases are checked using your scheme’s preferred breaks. Choosing a different break can give you a different case.'),
+                    size=12, color=ft.Colors.ON_SURFACE_VARIANT)], spacing=6, tight=True))
         appearance = panel(ft.Column([
                 section_title(message('Appearance'), ft.Icons.PALETTE_OUTLINED),
                 ft.Row([self.dark_mode_switch, self.navigation_style_dropdown], spacing=18, wrap=True),
@@ -137,7 +143,7 @@ class SettingsPage(ThemeAwarePage, ft.Column):
         self.controls = [
             page_heading(message('Settings'), message('Appearance, account sync, playback, and backups.')),
             ft.ResponsiveRow([
-                ft.Column([general, appearance, playback], spacing=12, tight=True, col={"xs":12,"lg":6}),
+                ft.Column([general, practice, appearance, playback], spacing=12, tight=True, col={"xs":12,"lg":6}),
                 ft.Column([self.account.control, backup],spacing=12,tight=True,col={"xs":12,"lg":6}),
             ], spacing=12, run_spacing=12, vertical_alignment=ft.CrossAxisAlignment.START),
             ratings,
@@ -324,6 +330,7 @@ class SettingsPage(ThemeAwarePage, ft.Column):
             self.dark_mode_switch.value = bool(imported.dark_mode)
             self.navigation_style_dropdown.value = imported.navigation_style
             self.simultaneous_moves_switch.value = imported.simultaneous_moves
+            self.cycle_break_switch.value = imported.practice_allow_cycle_breaks
             self.refresh_appearance()
             if self.theme_callback:
                 self.theme_callback(bool(imported.dark_mode))

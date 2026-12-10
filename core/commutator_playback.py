@@ -50,7 +50,7 @@ def _structured(node):
 
 
 @lru_cache(maxsize=256)
-def commutator_study(source):
+def commutator_study(source, *, grouped=False):
     """Retain written structure, or recover only execution-equivalent notation."""
     try:
         parsed = parse_algorithm(source)
@@ -98,11 +98,21 @@ def commutator_study(source):
             kind, parts = n
             if kind == 'conj':
                 a = items(parts[0], path + (0,))
+                if grouped:
+                    body = message('Commutator') if _structured(parts[1]) else message('Algorithm')
+                    return [(message('Setup'), a), (body, items(parts[1], path + (1,))),
+                            (message('Undo setup'), undo(a))]
                 return [(message('Setup'), a)] + sections(parts[1], path + (1,)) + [(message('Undo setup'), undo(a))]
             if kind == 'comm':
+                if grouped:
+                    return [(message('Commutator'), items(n, path))]
                 a, b = items(parts[0], path + (0,)), items(parts[1], path + (1,))
                 return [('A', a), ('B', b), (message('Undo A'), undo(a)), (message('Undo B'), undo(b))]
             if kind == 'inverse':
+                if grouped:
+                    opposite = {message('Setup'): message('Undo setup'), message('Undo setup'): message('Setup')}
+                    return [(opposite.get(label, label), undo(m))
+                            for label, m in reversed(sections(parts, path + (0,)))]
                 return [((label[5:6].upper() + label[6:]) if label.startswith('Undo ') else
                          message('Undo setup') + label[5:] if label.startswith('Setup') else message('Undo ') + label, undo(m))
                         for label, m in reversed(sections(parts, path + (0,)))]
@@ -110,6 +120,14 @@ def commutator_study(source):
                 return [(f'{label} · {i + 1}/{parts[1]}', m) for i in range(parts[1])
                         for label, m in sections(parts[0], path + (0,))]
             if kind == 'seq' and _structured(n):
+                if grouped:
+                    middle = [i for i, child in enumerate(parts) if _structured(child)]
+                    lo, hi = middle[0], middle[-1]
+                    pre = tuple(m for i in range(lo) for m in items(parts[i], path + (i,)))
+                    post = tuple(m for i in range(hi+1, len(parts)) for m in items(parts[i], path + (i,)))
+                    if pre and tuple(m.move for m in post) == tuple(m.move for m in undo(pre)):
+                        body = tuple(m for i in range(lo, hi+1) for m in items(parts[i], path + (i,)))
+                        return [(message('Setup'), pre), (message('Commutator'), body), (message('Undo setup'), post)]
                 result, pending = [], ()
                 for i, child in enumerate(parts):
                     if _structured(child):

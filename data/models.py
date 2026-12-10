@@ -327,6 +327,7 @@ class AppData:
     navigation_style: str = "top_tabs"  # top_tabs / compact_sidebar / popout
     letter_scheme_editor: str = "cards"  # cards / cube
     simultaneous_moves: bool = False
+    practice_allow_cycle_breaks: bool = False
     light_theme: str = DEFAULT_LIGHT_THEME
     progressive_memo_allow_navigation: bool = False
     progressive_memo_show_overview: bool = True
@@ -375,6 +376,7 @@ class AppData:
             "navigation_style": self.navigation_style,
             "letter_scheme_editor": self.letter_scheme_editor,
             "simultaneous_moves": self.simultaneous_moves,
+            **({"practice_allow_cycle_breaks": True} if self.practice_allow_cycle_breaks else {}),
             "progressive_memo_allow_navigation": bool(self.progressive_memo_allow_navigation),
             "progressive_memo_show_overview": bool(self.progressive_memo_show_overview),
         }
@@ -478,6 +480,7 @@ class AppData:
             navigation_style=(str(d.get("navigation_style", "top_tabs") or "top_tabs") if str(d.get("navigation_style", "top_tabs") or "top_tabs") in {"top_tabs", "compact_sidebar", "popout"} else "top_tabs"),
             letter_scheme_editor=d.get("letter_scheme_editor", "cards") if d.get("letter_scheme_editor", "cards") in ("cards", "cube") else "cards",
             simultaneous_moves=d.get("simultaneous_moves", False) is True,
+            practice_allow_cycle_breaks=d.get("practice_allow_cycle_breaks") is True,
             progressive_memo_allow_navigation=d.get("progressive_memo_allow_navigation", False) is True,
             progressive_memo_show_overview=d.get("progressive_memo_show_overview", True) is not False,
         )

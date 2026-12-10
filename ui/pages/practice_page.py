@@ -12,6 +12,7 @@ from ui.feature_icons import feature_icon
 from ui.components.activity_tabs import ActivityHeader
 from ui.components.scheme_picker import scheme_picker, sync_picker
 from ui.components.learned_scramble_switch import learned_scramble_switch
+from ui.components.timer_case_filters import TimerCaseFilters
 from ui.pages.statistics_page import StatisticsPage
 
 from core.scramble_generator import ScrambleGenerator
@@ -66,7 +67,11 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self.scroll = ft.ScrollMode.AUTO
         self.generator = ScrambleGenerator()
         self.learned_only = False
+        self.case_filters = self._filter_editor = None
         self.learned_switch = learned_scramble_switch(self._change_learned)
+        self.filter_button = ft.IconButton(ft.Icon(ft.Icons.TUNE, size=20, semantics_label=tr('Scramble case filters')),
+            tooltip=tr('Scramble case filters'), width=36, height=36, padding=6, on_click=self._open_case_filters)
+        self._filter_controls = ft.Row([self.learned_switch, self.filter_button], tight=True, spacing=0)
 
         self.mode = "menu"
         self.active = False
@@ -311,13 +316,13 @@ class PracticePage(ThemeAwarePage, ft.Column):
                 # Keep the entire sequence readable even when the offline setup is long.
                 self._scramble_panel.content = ft.Column([
                     ft.Column([self.scramble_text], expand=True, scroll=ft.ScrollMode.AUTO),
-                    ft.Row([self.learned_switch, self._scramble_actions], wrap=True, spacing=4, run_spacing=0,
+                    ft.Row([self._filter_controls, self._scramble_actions], wrap=True, spacing=4, run_spacing=0,
                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
                 ], spacing=2)
             else:
                 self._scramble_panel.content = ft.Row(
-                    [self.scramble_text, self._scramble_actions, self.learned_switch], spacing=10)
-        scramble_height = (168 if width < 350 else 124) if compact else (76 if wide else 90)
+                    [self.scramble_text, self._scramble_actions, self._filter_controls], spacing=10)
+        scramble_height = (160 if width < 375 else 124) if compact else (76 if wide else 90)
         main_height = max(120, height - self.activity_header.view.height - scramble_height - 24)
         # Very short phone windows can scroll the complete workspace rather
         # than clip the second row of named analysis actions or history footer.
@@ -528,7 +533,8 @@ class PracticePage(ThemeAwarePage, ft.Column):
         scheme = self.state.active_scheme
         if self.learned_only:
             from core.learned_scrambles import training_context
-            return (session, 'learned', training_context(scheme, self.state.data.corner_case_library, category))
+            return (session, 'filtered', training_context(scheme, self.state.data.corner_case_library, category,
+                    allow_cycle_breaks=self.state.data.practice_allow_cycle_breaks, case_filters=self.case_filters))
         if category == "all":
             return (session,)
         frame = ((scheme.memo_up, scheme.memo_front) if scheme and not scheme.scramble_from_own_orientation
@@ -542,7 +548,8 @@ class PracticePage(ThemeAwarePage, ft.Column):
         category = self.state.practice_session_category(session)
         if self.learned_only:
             scramble = self.generator.generate(category=category, scheme=self.state.active_scheme,
-                                               learned_records=self.state.data.corner_case_library)
+                learned_records=self.state.data.corner_case_library, case_filters=self.case_filters,
+                allow_cycle_breaks=self.state.data.practice_allow_cycle_breaks)
         else:
             scramble = (self.generator.generate() if category == "all" else
                         self.generator.generate(category=category, scheme=self.state.active_scheme))
@@ -589,6 +596,29 @@ class PracticePage(ThemeAwarePage, ft.Column):
             self._focus_keyboard_listener()
         self._safe_update()
 
+    def _open_case_filters(self, e=None):
+        if self.running or self.holding_space or self.activity_tab != 'train': return
+        editor = TimerCaseFilters(self.state, self.state.practice_session_category(self.state.data.active_practice_session),
+                                  self.case_filters, self._viewport, self._apply_case_filters)
+        self._filter_editor = editor
+        def dismissed(e):
+            if self._filter_editor is editor:
+                self._filter_editor = None
+                self._focus_keyboard_listener()
+        editor.dialog.on_dismiss = dismissed
+        if self.page is not None: editor.open(self.page)
+        return editor
+
+    def _apply_case_filters(self, filters):
+        if self.running or self.holding_space: return
+        self.case_filters = filters
+        self.learned_only = self.learned_switch.value = True
+        self.learned_switch.label = tr('Filtered cases') if filters is not None else tr('Learned cases only')
+        self.learned_switch.tooltip = (tr('Use the case filters selected for this timer.') if filters is not None else
+                                      tr('Use only 3-style cases marked Learned in Method Library.'))
+        self._sync_scramble_context()
+        self._safe_update()
+
     # ---- keyboard/timer --------------------------------------------------
 
     def _on_key_repeat(self, e):
@@ -619,6 +649,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
             self.timer_text.color = ft.Colors.ON_SURFACE
 
     def _on_key_down(self, e: ft.KeyDownEvent):
+        if self._filter_editor and self._filter_editor.dialog.open: return
         if not self.active or self.mode != "timer" or self.activity_tab != "train":
             return
 
@@ -760,6 +791,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
     def _update_analysis_availability(self):
         self._sync_scheme_picker()
         self.learned_switch.disabled = self.running or self.holding_space
+        self.filter_button.disabled = self.learned_switch.disabled
         self.session_dropdown.disabled = self.running or self.holding_space
         if hasattr(self, "activity_header"):
             self.activity_header.picker.disabled = self.running or self.holding_space

@@ -62,8 +62,8 @@ def test_component_study_folds_inside_parts_but_never_across_a_pause():
     cube.load("[M' L', U]")
     cube.playback_mode.value='components';cube._change_playback_mode()
     assert cube.algorithm.moves==("Lw'",'U','Lw',"U'")
-    assert [(s.start,s.end) for s,_,_ in cube._components]==[(0,1),(1,2),(2,3),(3,4)]
-    cube.load("[U M', L' F]")
+    assert [(s.start,s.end) for s,_,_ in cube._components]==[(0,4)]
+    cube.load("[U M': [L' F, D]]")
     assert cube.component_mode
     assert cube.algorithm.moves[:4]==('U',"M'","L'",'F')
     assert cube._components[0][0].end==2

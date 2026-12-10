@@ -1,4 +1,20 @@
-# Update to 2.62.0
+# Update to 2.63.0
+
+Download `bld-letter-memo-web-2.63.0.zip` to **Downloads**. This command works if the ZIP is still there or your browser already extracted the folder:
+
+```bash
+cd ~/Desktop/letterpairscheme-helper-web &&
+release=bld-letter-memo-web-2.63.0 &&
+{ [ -d "$HOME/Downloads/$release" ] || unzip -q "$HOME/Downloads/$release.zip" -d "$HOME/Downloads"; } &&
+rsync -a --exclude='/.git/' --exclude='/.github/' --exclude='/cloud/' --exclude='.dev.vars*' "$HOME/Downloads/$release/" ./ &&
+git add -- core data ui tests assets/fonts tools/build_case_metrics.py README.md CHANGELOG.md UI_CHANGES.md PATCHING.md &&
+git commit -m "Add filtered scramble practice and shortest-algorithm case search" &&
+git push origin main
+```
+
+The existing GitHub Pages workflow publishes the site. No Worker deployment or database migration is needed. After deployment, open the sliders beside **Learned cases only** in the Blind Timer to try the filters.
+
+## Previous update (2.62.0)
 
 This full release includes the previous commutator playback and letter scheme picker patches.
 You only need this ZIP. Download it to **Downloads** and open it to extract

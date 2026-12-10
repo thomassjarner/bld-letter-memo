@@ -3,7 +3,7 @@
 A compact training workspace for blindfolded 3×3 Rubik’s Cube solving.
 Build a letter scheme and pair dictionary, train memo, time solves, trace
 scrambles and study algorithms. Built with Python and Flet; runs in a browser
-or as a desktop app. Current version: **2.62.0**.
+or as a desktop app. Current version: **2.63.0**.
 
 To practice what you've learned, mark cases **Learned** in Method Library, then turn on
 **Learned cases only** beside the scramble in Blind Timer or Progressive Memo. One case
@@ -11,6 +11,18 @@ is enough. Full scrambles use both piece types when available; the Timer's **Edg
 and **Corners only** sessions let you focus on one. Your scheme's usual walkthrough
 solves each scramble without a separate parity, twist, or flip algorithm. Switching
 the option off returns to regular scrambles.
+
+In **Blind Timer**, the sliders beside **Learned cases only** open **Scramble case
+filters** without leaving the timer. Choose New, Learning, Learned, favorites,
+target layers or the first and second targets. A full session has separate pools
+for corners and edges. **Apply filters** activates the selection; **Cancel** keeps
+your scramble. A piece type with no matching cases stays solved.
+
+By default, filtered scrambles trace in one cycle from each active buffer. In
+**Settings → Filtered practice scrambles**, turn on **Allow cycle breaks** to
+include scrambles checked against your scheme’s break priorities. If you choose a
+different break yourself, you may encounter a case outside your filters. This
+setting also applies to **Learned cases only** in Progressive Memo.
 
 In **Progressive Memo → Saved attempts**, use the trash icon beside a time to delete
 that attempt. It also comes out of Progressive Memo statistics.
@@ -26,6 +38,13 @@ your own moves or commutator; each case keeps its own favorite, notes and
 learning status. The edge catalog covers all **440 ordered pairs** on distinct
 non-buffer edges and includes **3,394 move spellings**. No BLDDB network
 request is needed during training. [Catalog credits and reproducible imports](third_party/blddb/NOTICE.md).
+
+In either case library, open **More filters → Sort cases → Fewest moves first**.
+**Setup moves** filters by the number of setup turns on that same shortest listed
+algorithm. A longer alternative does not qualify the case. Ties follow library
+order; verified personal algorithms can qualify if shorter. **Setup unknown** is
+separate from **No setup**. Opening a ranked result previews the winning algorithm
+without changing the one you use for practice.
 
 The shared **Algorithm Playground** recognizes pure UFR corner and UF edge
 cycles, shows their targets in your scheme, and links to the matching editor.
@@ -362,7 +381,9 @@ Open **Method Library → Scramble walkthrough**, paste a scramble, and choose *
 
 Select an **underlined letter** to change where you shoot into a cycle. Choose a piece and sticker, or **Reset to priority** to return to the suggestion. The walkthrough retraces immediately and takes the cube to the first affected pair. Choices are independent for corners and edges and apply to this scramble only.
 
-Use **Pause between algs** to stop at each pair, or **Components** to study each commutator part. Each card links to its case editor. Corner twists, edge flips and any unpaired final shot are left for separate execution. In three-style parity mode the edge memo includes the scheme’s buffer/helper swap, while playback still uses the original physical scramble. On the Corners tab, the solved-edge display keeps its UF/helper swap.
+Use **Pause between algs** to stop at each pair. **Components** pauses after setup, after the entire inner commutator (including its inverses), and after undoing the setup. A commutator without setup plays as one component. Each card links to its case editor. Corner twists, edge flips and any unpaired final shot are left for separate execution.
+
+When analyzing edges, choose **Hide corner colors**, **Show solved corners** or **Show scrambled corners**. Corner analysis offers the corresponding edge options. Changing the display keeps your place in the algorithm. On odd scrambles, the solved-corner display retains the necessary corner swap, and the solved-edge display retains its UF/helper swap. Neither changes your memo or the algorithms for the scramble.
 
 Compatible adjacent face and slice turns play together as one wide move: for example, `M' L'` becomes `Lw'`. In **Final alg**, add or remove a prime on any individual half turn (such as `R2'`, `M2'` or `Rw2'`) to choose its visual direction. The change is remembered for that variant and included in backups and cloud sync. The original commutator, BLDDB sources, preferred choice and move count stay intact.
 
@@ -479,22 +500,24 @@ written commutator. **Reset view**, beside the display switches, restores the
 its move and notation lines.
 
 Every Method Library cube can show commutator notation beneath the move list.
-A and B use distinct colours; the current written move is underlined and
-highlighted in sync with the expanded moves. During an undo section, the
+The current written move is underlined and highlighted in sync with the
+expanded moves. During an undo section, the
 highlight points to the written move being undone, while the move list shows
 the actual inverse turn. A small label identifies the current component.
 
-Choose **Components** beside the speed selector to pause after Setup, A, B,
-Undo A, Undo B and Undo setup. Nested setups are separate components too.
+Choose **Components** beside the speed selector to pause after **Setup**, the
+whole **Commutator**, and **Undo setup**. Everything inside the inner brackets
+plays together, including nested moves and their inverses. With no setup the
+commutator is one component.
 **Continue** advances to the next complete component. Simultaneous opposite
-turns stay within their component. This works in corner cases, Playground,
+turns stay within their component. This works in edge and corner cases, Playground,
 Commutator Lesson and Scramble walkthrough.
 
 **Full alg** plays the moves shown in **Final alg**, in order. For a BLDDB
 alternative, these follow the listed execution. For example, in UF → BD → RF,
 the final three moves are `U M' U'`. The notation tracker highlights both parts
 of the commutator that contribute to `M'`. **Components** separates the
-corresponding `L` and `Lw'` so you can pause between Undo B and Undo setup.
+corresponding `L` and `Lw'` so you can pause before Undo setup.
 The move counter follows the selected view. Switching modes restarts the
 current algorithm; both views reach the same cube state.
 

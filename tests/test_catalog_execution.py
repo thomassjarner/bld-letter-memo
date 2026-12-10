@@ -36,7 +36,7 @@ def test_sp_editor_animates_the_eleven_listed_gestures_and_highlights_both_sourc
     assert cube.states==algorithm_states(raw, cube.states[0])
     study=cube._notation_views[0]['study']
     tracked=cube._notation_views[0]['tracking'][9]
-    assert tracked.move=="M'" and {study.components[i].label for i in tracked.components}=={'Undo B','Undo setup'}
+    assert tracked.move=="M'" and {study.components[i].label for i in tracked.components}=={'Commutator','Undo setup'}
     assert {t.text for t in study.tokens if t.reference in tracked.references}=={'Lw',"L'"}
     cube.playback_mode.value='components';cube._change_playback_mode()
     assert cube.algorithm.moves[-3:]==('L',"Lw'","U'")
