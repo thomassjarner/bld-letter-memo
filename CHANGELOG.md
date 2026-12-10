@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.63.1
+
+- Fixed a blank gray panel when opening Blind Timer’s scramble case filters. Statuses and target layers now wrap within the dialog, and the matching-case count stays visible while you scroll.
+
 ## 2.63.0
 
 - Blind Timer can generate scrambles from chosen learning statuses, target layers, individual targets and favorites, independently for corners and edges. A saved Settings switch controls whether filtered practice in Blind Timer and Progressive Memo may require cycle breaks.

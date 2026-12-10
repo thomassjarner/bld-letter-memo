@@ -1,3 +1,7 @@
+# 2.63.1 · Timer filter dialog
+
+- The scramble case filters now paint correctly in the web app. Subsets are grouped by their first layer; the count and Apply/Cancel buttons remain visible as the options scroll.
+
 # 2.63.0 · Choose what to practice
 
 - The sliders beside the Blind Timer practice switch open a compact filter panel. Counts update as you edit; Apply starts using those filters and Cancel leaves the scramble alone.

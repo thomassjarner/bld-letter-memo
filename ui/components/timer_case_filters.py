@@ -27,9 +27,12 @@ class TimerCaseFilters:
         ], selected=[self.kind], on_change=self._switch) if len(self.kinds)>1 else None
         w, h = viewport
         self.apply_button = ft.FilledButton(tr('Apply filters'), on_click=self._apply)
+        self.content_width = min(440, max(140, w - 128))
+        scroll = ft.Column(([self.picker] if self.picker else []) + [self.fields],
+                           spacing=10, scroll=ft.ScrollMode.AUTO, expand=True)
         self.dialog = ft.AlertDialog(modal=True, title=ft.Text(tr('Scramble case filters')),
-            content=ft.Container(ft.Column(([self.picker] if self.picker else []) + [self.fields, self.summary],
-                spacing=10, scroll=ft.ScrollMode.AUTO), width=min(440,max(200,w-100)), height=min(450,max(130,h-210))),
+            content=ft.Container(ft.Column([scroll, self.summary], spacing=6),
+                width=self.content_width, height=min(420, max(120, h-210))),
             actions=[ft.TextButton(tr('Cancel'), on_click=lambda _: self.page.pop_dialog()), self.apply_button])
         self._build()
 
@@ -58,17 +61,26 @@ class TimerCaseFilters:
         def checkbox(label, checked):
             return ft.Checkbox(label=label, value=checked, visual_density=ft.VisualDensity.COMPACT,
                 label_style=ft.TextStyle(size=13), on_change=self._edit)
+        def cell(control, width):
+            return ft.Container(control, width=width, alignment=ft.Alignment.CENTER_LEFT)
         self.statuses = {s:checkbox(tr(s.title()), s in saved.statuses) for s in STATUSES}
+        layers = tuple(dict.fromkeys(s.split('/')[0] for s in family.SUBSETS))
+        cell_width = min(80, max(60, (self.content_width - 4*(len(layers)-1)) // len(layers)))
         self.subsets = {s:checkbox(s, s in saved.subsets) for s in family.SUBSETS}
+        subset_rows = [ft.Row([cell(c, cell_width) for s,c in self.subsets.items() if s.startswith(layer+'/')],
+                              wrap=True, spacing=4, run_spacing=0) for layer in layers]
         self.first = target(message('First target'), saved.first)
         self.second = target(message('Second target'), saved.second)
         self.favorites = checkbox(tr('Favorites only'), saved.favorites)
         self.fields.controls = [
-            ft.Row([ft.Text(tr('Learning status'), weight=ft.FontWeight.W_600, expand=True),
-                    ft.TextButton(tr('Select all cases'), on_click=self._all)], wrap=True),
-            ft.Row(list(self.statuses.values()), wrap=True, spacing=4, run_spacing=0),
+            # A wrapping row has no flex slots. Expanding its label prevents
+            # Flutter from painting the filter form, even when semantics exist.
+            ft.Row([ft.Text(tr('Learning status'), weight=ft.FontWeight.W_600),
+                    ft.TextButton(tr('Select all cases'), on_click=self._all)], wrap=True,
+                   alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+            ft.Row([cell(c, 94) for c in self.statuses.values()], wrap=True, spacing=4, run_spacing=0),
             ft.Text(tr('Subset · target layers'), size=13),
-            ft.Row(list(self.subsets.values()), wrap=True, spacing=4, run_spacing=0),
+            ft.Column(subset_rows, spacing=0, tight=True),
             ft.ResponsiveRow([self.first, self.second], spacing=8, run_spacing=6), self.favorites]
         self._count()
 

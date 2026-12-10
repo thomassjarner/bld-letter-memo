@@ -1,4 +1,20 @@
-# Update to 2.63.0
+# Update to 2.63.1
+
+Put the ZIP or the extracted `bld-letter-memo-web-2.63.1` folder on your **Desktop** alongside `letterpairscheme-helper-web`. Run:
+
+```sh
+cd ~/Desktop/letterpairscheme-helper-web &&
+release="$HOME/Desktop/bld-letter-memo-web-2.63.1" &&
+{ [ -d "$release" ] || unzip -q "$release.zip" -d "$HOME/Desktop"; } &&
+rsync -a --exclude='/.git/' --exclude='/.github/' --exclude='/cloud/' --exclude='.dev.vars*' "$release/" ./ &&
+git add -- ui/app.py ui/components/timer_case_filters.py tools/check_timer_filter_render.py README.md CHANGELOG.md UI_CHANGES.md PATCHING.md &&
+{ git diff --cached --quiet || git commit -m "Fix blank scramble case filters"; } &&
+git push origin main
+```
+
+After GitHub Pages finishes deploying, reload Blind Timer and open the sliders beside **Learned cases only**. This patch does not change stored data or the Cloudflare Worker.
+
+## Previous update (2.63.0)
 
 Download `bld-letter-memo-web-2.63.0.zip` to **Downloads**. This command works if the ZIP is still there or your browser already extracted the folder:
 

@@ -3,7 +3,7 @@
 A compact training workspace for blindfolded 3×3 Rubik’s Cube solving.
 Build a letter scheme and pair dictionary, train memo, time solves, trace
 scrambles and study algorithms. Built with Python and Flet; runs in a browser
-or as a desktop app. Current version: **2.63.0**.
+or as a desktop app. Current version: **2.63.1**.
 
 To practice what you've learned, mark cases **Learned** in Method Library, then turn on
 **Learned cases only** beside the scramble in Blind Timer or Progressive Memo. One case
@@ -534,6 +534,9 @@ data. Desktop saves use the system's application-data directory. Application
 updates retain the existing persistence format and storage keys.
 
 ## Development
+
+To check the timer filter dialog in a running local web build, use
+`python tools/check_timer_filter_render.py http://localhost:8000` with Playwright, Chromium and Pillow installed. This checks visible checkbox pixels as well as browser interactions at desktop and phone widths.
 
 ```bash
 python -m pip install -r requirements-dev.txt
