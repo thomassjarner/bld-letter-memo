@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.65.0
+
+- Redesigned Blind Timer with a centered clock, named current-scramble and last-solve analysis buttons, a copy action, session metrics and history sorting above the list.
+- Added per-piece shortcuts and layer selection to the in-place filter editor. The live match count and Apply/Cancel stay visible when the form scrolls.
+- Quick Space taps restore the previous result. Removing an older history entry preserves the displayed solve and its analysis actions.
+
 ## 2.64.0
 
 - Added shareable addresses for the workspaces, activity statistics, letter scheme and dictionary tabs, and individual corner and edge cases. Browser Back, Forward and refresh restore the destination.

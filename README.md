@@ -3,7 +3,7 @@
 A compact training workspace for blindfolded 3×3 Rubik’s Cube solving.
 Build a letter scheme and pair dictionary, train memo, time solves, trace
 scrambles and study algorithms. Built with Python and Flet; runs in a browser
-or as a desktop app. Current version: **2.64.0**.
+or as a desktop app. Current version: **2.65.0**.
 
 Copy the address bar to share the screen you're on. For example, `#/timer/stats`
 opens Blind Timer statistics, and `#/methods/edges/cases/UB/UL` opens the UF → UB → UL
@@ -18,10 +18,11 @@ and **Corners only** sessions let you focus on one. Your scheme's usual walkthro
 solves each scramble without a separate parity, twist, or flip algorithm. Switching
 the option off returns to regular scrambles.
 
-In **Blind Timer**, the sliders beside **Learned cases only** open **Scramble case
-filters** without leaving the timer. Choose New, Learning, Learned, favorites,
+In **Blind Timer**, click **Filters** beside **Learned cases only** to fine-tune your pool. Choose New, Learning, Learned, favorites,
 target layers or the first and second targets. A full session has separate pools
-for corners and edges. **Apply filters** activates the selection; **Cancel** keeps
+for corners and edges. **Learned only** and **Select all cases** reset just the
+piece type you're editing. Use **Clear layers** to start with a single subset.
+Check the matching counts, then **Apply filters** to start practice. **Cancel** keeps
 your scramble. A piece type with no matching cases stays solved.
 
 By default, filtered scrambles trace in one cycle from each active buffer. In
@@ -395,12 +396,20 @@ Compatible adjacent face and slice turns play together as one wide move: for exa
 
 ## Timer analysis and history
 
-Both analysis tools are available from the timer, using the same original
-feature icons as Home and navigation:
+Hold Space until the digits turn green, release to start, and press any key to
+stop. The scramble panel immediately shows the next scramble. The result controls
+beneath the time are for the completed solve. Choose Success, +2 or DNF; the
+selected result has a colored outline.
+
+The session strip shows success rate, the mean of successful solves including
++2 penalties, best single, Ao5 and Ao12. On narrow screens use the chart button
+in Session history for this summary, or open Statistics for full charts.
+
+Choose the analysis shortcut in the area that matches the scramble you want:
 
 | Location | Scramble used |
 | --- | --- |
-| Icons beside the scramble | Current displayed scramble |
+| **Scramble Memo** / **3-style analysis** in the scramble panel | Current displayed scramble |
 | **Scramble Memo** / **3-style analysis** below the time | Last recorded solve |
 | The two icons beside a history entry | That entry's scramble |
 

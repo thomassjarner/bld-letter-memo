@@ -1,6 +1,22 @@
 """Simplified Chinese interface copy. Braced fields are opaque application data."""
 
 MESSAGES = {
+    'Mean time': '平均用时',
+    'Last solve': '上次还原',
+    'Saved solve #{0}': '已保存的第 {0} 次还原',
+    'Any key to stop': '按任意键停止',
+    'Release to start': '松开开始',
+    'Timing': '计时中',
+    'Hold Space': '按住空格',
+    'Ready to solve': '准备还原',
+    'Check scramble': '请检查打乱',
+    'Copy scramble': '复制打乱',
+    'Could not copy': '复制失败',
+    'Learned only': '仅已掌握',
+    'Choose a letter scheme first.': '请先选择编码方案。',
+    'All layers': '全部层',
+    'Clear layers': '清空层',
+    'No matching cases': '没有符合条件的情况',
     'Allow cycle breaks': '允许起小循环',
     'Filtered practice scrambles': '按情况筛选的训练打乱',
     'Off: follow the buffer without a cycle break. On: cases are checked using your scheme’s preferred breaks. Choosing a different break can give you a different case.': '关闭时，直接从缓冲位追踪，无需起小循环。开启时，按编码方案的小循环优先顺序验证公式；若自行更换起手位，遇到的情况可能不同。',

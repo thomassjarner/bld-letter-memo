@@ -1,3 +1,19 @@
+# Update to 2.65.0
+
+Put the ZIP or its extracted folder on your **Desktop** alongside `letterpairscheme-helper-web`. Run:
+
+```sh
+cd ~/Desktop/letterpairscheme-helper-web &&
+release="$HOME/Desktop/bld-letter-memo-web-2.65.0" &&
+{ [ -d "$release" ] || unzip -q "$release.zip" -d "$HOME/Desktop"; } &&
+rsync -a --exclude='/.git/' --exclude='/.github/' --exclude='/cloud/' --exclude='.dev.vars*' "$release/" ./ &&
+git add -- ui/app.py ui/pages/practice_page.py ui/components/timer_case_filters.py core/zh_cn.py tests/test_timer_workspace.py tests/test_case_practice_filters.py tools/check_timer_filter_render.py README.md CHANGELOG.md UI_CHANGES.md PATCHING.md &&
+{ git diff --cached --quiet || git commit -m "Redesign Blind Timer and simplify case filters"; } &&
+git push origin main
+```
+
+After GitHub Pages publishes the update, open Blind Timer and try **Filters**. No Worker deployment or data migration is needed.
+
 # Update to 2.64.0
 
 Put the ZIP or its extracted folder on your **Desktop** alongside `letterpairscheme-helper-web`. Run:

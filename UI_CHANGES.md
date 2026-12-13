@@ -1,3 +1,9 @@
+# 2.65.0 · Blind Timer
+
+- Use the top Scramble Memo and 3-style analysis buttons for the current scramble. After stopping, use the buttons under the clock to review your solve.
+- Check the summary below the clock or open the chart icon in the phone history header. Newest and Fastest are above the history.
+- Toggle Learned cases only for quick practice. Filters lets you adjust corners and edges separately and see the matching counts before you apply.
+
 # 2.64.0 · Share a tab or case
 
 - Copy the current address to open the same screen on another device. For example, you can send an edge case from the library or bookmark the Progressive Memo statistics tab.

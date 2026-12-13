@@ -53,6 +53,26 @@ def test_full_timer_applies_independent_drafts_without_leaving_timer_or_changing
     assert timer.current_scramble and not timer._scramble_error
 
 
+def test_filter_shortcuts_are_scoped_and_cancel_preserves_the_timer():
+    page, repo, _, _ = workspace()
+    timer = click_nav(page, 'Timer')
+    original = timer.current_scramble
+    editor = timer._open_case_filters()
+    assert editor.apply_button.disabled and editor.summary.value == 'No matching cases'
+    editor._all()
+    assert not editor.apply_button.disabled
+    assert editor.drafts['edges'] == defaults()['edges']
+    editor._toggle_layers()
+    assert not editor.drafts['corners'].subsets and editor.apply_button.disabled
+    editor._toggle_layers()
+    assert not editor.apply_button.disabled
+    editor._learned()
+    assert editor.drafts == defaults()
+    editor._all()
+    editor._cancel()
+    assert timer.current_scramble == original and timer.case_filters is None and not timer.learned_only
+
+
 def test_unrecorded_cases_are_new_and_empty_piece_pool_is_intentionally_skipped():
     from dataclasses import replace
     _, _, scheme, _ = workspace()

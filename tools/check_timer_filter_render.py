@@ -27,7 +27,7 @@ def check(context, url, width, height):
     page.locator('flt-semantics-placeholder').first.dispatch_event('click', timeout=30000)
     page.get_by_role('button', name='Timer', exact=True).first.click(timeout=60000)
     page.set_viewport_size(dict(width=width, height=height))
-    page.get_by_role('button', name='Scramble case filters').first.click()
+    page.get_by_role('button', name='Filters', exact=True).first.click()
     panel = page.get_by_role('alertdialog')
     for kind in ('Corners', 'Edges'):
         if kind == 'Edges':

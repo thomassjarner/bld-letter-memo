@@ -70,9 +70,12 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self.learned_only = False
         self.case_filters = self._filter_editor = None
         self.learned_switch = learned_scramble_switch(self._change_learned)
-        self.filter_button = ft.IconButton(ft.Icon(ft.Icons.TUNE, size=20, semantics_label=tr('Scramble case filters')),
-            tooltip=tr('Scramble case filters'), width=36, height=36, padding=6, on_click=self._open_case_filters)
-        self._filter_controls = ft.Row([self.learned_switch, self.filter_button], tight=True, spacing=0)
+        self.filter_button = ft.TextButton(tr('Filters'), icon=ft.Icons.TUNE,
+            tooltip=tr('Scramble case filters'), height=36, on_click=self._open_case_filters,
+            style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=10), icon_size=17,
+                bgcolor=ft.Colors.PRIMARY_CONTAINER, color=ft.Colors.ON_PRIMARY_CONTAINER,
+                shape=ft.RoundedRectangleBorder(radius=9)))
+        self._filter_controls = ft.Row([self.learned_switch, self.filter_button], tight=True, spacing=12)
 
         self.mode = "menu"
         self.active = False
@@ -118,20 +121,21 @@ class PracticePage(ThemeAwarePage, ft.Column):
             on_click=lambda e: self._sort_history('date'))
         self.time_sort_button = ft.TextButton(tr('Fastest'), height=28, width=68,
             on_click=lambda e: self._sort_history(message('time')))
-        self.metric_values = [ft.Text("—", size=15, weight=ft.FontWeight.W_600,
-                                      color=ft.Colors.ON_SURFACE) for _ in range(3)]
+        self.metric_values = [ft.Text("—", size=21, weight=ft.FontWeight.W_600,
+                                      color=ft.Colors.ON_SURFACE) for _ in range(5)]
         self._viewport = (1400, 760)
         self.scheme_dropdown = scheme_picker(self.state, self._choose_scheme)
         self._timing_scheme = self.state.data.active_scheme
         self.session_dropdown = ft.Dropdown(
             label=tr('Session'),
-            width=150, height=44, dense=True,
+            width=150, height=48, dense=True, text_size=13,
+            content_padding=ft.Padding.symmetric(horizontal=10, vertical=6),
             value=self.state.data.active_practice_session,
             options=[ft.DropdownOption(name, present(self.state.practice_session_labels[name]))
                      for name in self.state.practice_session_names],
             on_select=self._switch_session,
             tooltip=tr('Session 1: full cube. Edges only: corners solved. Corners only: edges solved; with 3-style, 50% of cases swap your buffer and helper edges for parity.'),
-        color=ft.Colors.ON_SURFACE, label_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT), hint_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT))
+        color=ft.Colors.ON_SURFACE, label_style=ft.TextStyle(size=11, color=ft.Colors.ON_SURFACE_VARIANT), hint_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT))
 
         self.previous_scramble_button = ft.IconButton(
             ft.Icons.CHEVRON_LEFT, tooltip=tr('Previous scramble'),
@@ -140,31 +144,31 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self.new_scramble_button = ft.IconButton(
             ft.Icons.CHEVRON_RIGHT, tooltip=tr('Next scramble'), on_click=self._new_scramble,
         )
-        self.scramble_memo_button = ft.IconButton(feature_icon('memo', 20),
-            tooltip=tr('Scramble Memo · current scramble'), width=32, height=32, padding=4,
+        self.scramble_memo_button = ft.TextButton(tr('Scramble Memo'), icon=feature_icon('memo', 20),
+            tooltip=tr('Scramble Memo · current scramble'), height=36,
             disabled=not self.current_scramble or bool(self._scramble_error),
             on_click=lambda e: self._open_current_memo())
-        self.corner_walkthrough_button = ft.IconButton(feature_icon('walkthrough', 20),
-            tooltip=tr('3-style analysis · current scramble'), width=32, height=32, padding=4,
+        self.corner_walkthrough_button = ft.TextButton(tr('3-style analysis'), icon=feature_icon('walkthrough', 20),
+            tooltip=tr('3-style analysis · current scramble'), height=36,
             disabled=not self.current_scramble or bool(self._scramble_error),
             on_click=lambda e: self._open_analysis(self.current_scramble))
         for button in (self.previous_scramble_button, self.new_scramble_button):
             button.width = button.height = 32
             button.padding = 4
-        self.success_button = ft.OutlinedButton(
+        self.success_button = ft.TextButton(
             tr('Success'), icon=ft.Icons.CHECK_CIRCLE, on_click=lambda e: self._mark_last("ok"), disabled=True
         )
-        self.plus2_button = ft.OutlinedButton(
-            "+2", icon=ft.Icons.ADD, on_click=lambda e: self._mark_last("plus2"), disabled=True
+        self.plus2_button = ft.TextButton(
+            "+2", on_click=lambda e: self._mark_last("plus2"), disabled=True
         )
-        self.dnf_button = ft.OutlinedButton(
+        self.dnf_button = ft.TextButton(
             tr('DNF'), icon=ft.Icons.CANCEL, on_click=lambda e: self._mark_last("dnf"), disabled=True
         )
-        self.memo_button = ft.OutlinedButton(
+        self.memo_button = ft.TextButton(
             tr('Scramble Memo'), icon=feature_icon('memo', 18), tooltip=tr('Scramble Memo · last solve'),
             on_click=self._take_last_to_memo, disabled=True,
         )
-        self.corner_analysis_button = ft.OutlinedButton(
+        self.corner_analysis_button = ft.TextButton(
             tr('3-style analysis'), icon=feature_icon('walkthrough', 18),
             tooltip=tr('3-style analysis · last solve'),
             on_click=self._take_last_to_corner_analysis, disabled=True)
@@ -235,45 +239,77 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self.scroll = None
         self.spacing = 12
 
-        self.scramble_text.expand = True
-        self._scramble_actions = ft.Row([self.previous_scramble_button, self.new_scramble_button,
-                                        self.scramble_memo_button, self.corner_walkthrough_button], spacing=0, tight=True)
-        self._scramble_panel = panel(None, padding=12)
+        self.copy_scramble = ft.IconButton(ft.Icons.CONTENT_COPY_ROUNDED, icon_size=17,
+            tooltip=tr('Copy scramble'), width=34, height=34, padding=5,
+            on_click=lambda _: self._copy_text(self.current_scramble, message('Scramble copied')))
+        scramble_title = ft.Text(tr('Scramble'), size=16, weight=ft.FontWeight.W_600)
+        self._scramble_nav = ft.Row([scramble_title, self.previous_scramble_button,
+            self.new_scramble_button, self.copy_scramble], tight=True, spacing=3)
+        self._scramble_actions = ft.Row([self.scramble_memo_button, self.corner_walkthrough_button],
+            spacing=6, tight=True, alignment=ft.MainAxisAlignment.CENTER)
+        self._moves = ft.Column([self.scramble_text], spacing=0, scroll=ft.ScrollMode.AUTO,
+                                alignment=ft.MainAxisAlignment.CENTER)
+        self._scramble_panel = panel(None, padding=0)
         self._scramble_compact = None
         self._timer_hint = ft.Text(tr('Hold Space to arm · Release to start · Any key to stop'),
-                                  size=11, color=ft.Colors.ON_SURFACE_VARIANT,
-                                  text_align=ft.TextAlign.CENTER)
-        self._timer_stage = panel(ft.Column([
-            self.timer_text, self.status_text, self._timer_hint, self.copy_notice,
-        ], spacing=8, alignment=ft.MainAxisAlignment.CENTER,
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER), padding=16)
-        self._result_row = ft.Row([
-            self.success_button, self.plus2_button, self.dnf_button, self.memo_button, self.corner_analysis_button,
-        ], spacing=8, run_spacing=4, wrap=True, alignment=ft.MainAxisAlignment.CENTER)
-        self._stats_panel = panel(ft.Row([
-            ft.Row([ft.Text(present(label), size=13, color=ft.Colors.ON_SURFACE_VARIANT), value], spacing=8, tight=True)
-            for label, value in zip((message('Success / total'), "Ao5", "Ao12"), self.metric_values)
-        ], spacing=24, vertical_alignment=ft.CrossAxisAlignment.CENTER), padding=ft.Padding.symmetric(horizontal=14, vertical=6))
-        self._timer_workspace = ft.Column([
-            self._timer_stage, self._result_row, self._stats_panel,
-        ], spacing=12)
+            size=14, color=ft.Colors.ON_SURFACE_VARIANT, text_align=ft.TextAlign.CENTER)
+        self._clock_label = ft.Text(size=14, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY,
+                                    text_align=ft.TextAlign.CENTER)
+        self._dot = ft.Container(width=8, height=8, border_radius=4, bgcolor=ft.Colors.PRIMARY)
+        self._clock_state = ft.Row([self._dot, ft.Container(self._clock_label, expand=True, expand_loose=True)], spacing=8,
+            alignment=ft.MainAxisAlignment.CENTER)
+        self.timer_text.style = ft.TextStyle(letter_spacing=-2)
+        self.timer_text.max_lines = 1
+        self.timer_text.no_wrap = True
+        self._penalties = ft.Row([self.success_button, self.plus2_button, self.dnf_button],
+                                 tight=True, spacing=4, alignment=ft.MainAxisAlignment.CENTER)
+        self._review = ft.Row([self.memo_button, self.corner_analysis_button],
+                              tight=True, spacing=4, alignment=ft.MainAxisAlignment.CENTER)
+        self._result_row = ft.Row([self._penalties, self._review], spacing=18,
+            alignment=ft.MainAxisAlignment.CENTER, run_spacing=4, wrap=True)
+        self._clock = ft.Column([self._clock_state, self.timer_text, self._timer_hint, self._result_row],
+            expand=True, spacing=10, alignment=ft.MainAxisAlignment.CENTER,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER)
+        self._timer_stage = panel(self._clock, padding=8)
+        self._rate_bar = ft.ProgressBar(value=0, height=4, width=92,
+                                        color=ft.Colors.PRIMARY, bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH)
+        self._success_count = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        self._metrics = []
+        self._metric_labels = (tr('Success rate'), tr('Mean time'), tr('Best single'), 'Ao5', 'Ao12')
+        for i, label in enumerate(self._metric_labels):
+            title = ft.Text(label, size=13, color=ft.Colors.ON_SURFACE_VARIANT)
+            value = self.metric_values[i]
+            controls = [title, value]
+            if i == 0:
+                value.color = ft.Colors.PRIMARY
+                controls = [title, ft.Row([value, self._success_count], spacing=7, tight=True), self._rate_bar]
+            cell = ft.Container(ft.Column(controls, tight=True, spacing=3), expand=14 if not i else 10,
+                alignment=ft.Alignment.CENTER_LEFT, padding=ft.Padding.only(left=18),
+                tooltip=tr('Mean of successful solves') if i == 1 else None)
+            self._metrics.append(cell)
+        self._stats_panel = panel(ft.Row(self._metrics, spacing=0), padding=0)
+        self._timer_workspace = ft.Column([self._timer_stage, self._stats_panel], spacing=12)
 
         self._stats_button = ft.IconButton(ft.Icons.INSIGHTS, tooltip=tr('Session statistics'),
                                            on_click=self._show_session_stats, visible=False)
+        self._reset_button = ft.IconButton(ft.Icons.DELETE_SWEEP_OUTLINED,
+            tooltip=tr('Reset session'), icon_size=19, width=32, height=32, padding=4,
+            icon_color=ft.Colors.ON_SURFACE_VARIANT, on_click=self._confirm_reset)
         self.history_panel = panel(ft.Column([
-            ft.Container(ft.Row([
-                ft.Text(tr('Session history'), size=15, weight=ft.FontWeight.W_600,
-                        color=ft.Colors.ON_SURFACE, expand=True),
-                self._stats_button,
-                ft.IconButton(ft.Icons.DELETE_SWEEP_OUTLINED, tooltip=tr('Reset session'),
-                              icon_size=18, on_click=self._confirm_reset),
-            ], spacing=2), height=32),
+            ft.Row([ft.Icon(ft.Icons.HISTORY, size=21, color=ft.Colors.PRIMARY),
+                ft.Text(tr('Session history'), size=16, weight=ft.FontWeight.W_600,
+                    color=ft.Colors.ON_SURFACE, expand=True),
+                self._stats_button, self._reset_button], spacing=6, height=32),
+            ft.Row([self.history_meta, self.date_sort_button, self.time_sort_button, self.older_solves_button],
+                spacing=3, height=28),
             self.history,
-            ft.Container(ft.Row([
-                self.history_meta, self.date_sort_button, self.time_sort_button, self.older_solves_button,
-            ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN, spacing=4), height=28),
         ], spacing=8), padding=12)
         self._main_region = ft.Column(spacing=0)
+        for field in (self.scheme_dropdown, self.session_dropdown):
+            field.border_color = ft.Colors.OUTLINE_VARIANT
+            field.border_radius = 10
+            field.filled = True
+            field.fill_color = ft.Colors.SURFACE_CONTAINER_LOWEST
         self.activity_header = ActivityHeader(message('Blind Timer'), self._back_to_practice, self.session_dropdown,
                                               message('Timer'), self._select_activity_tab, scheme=self.scheme_dropdown)
         self._timer_body = ft.Column([
@@ -308,97 +344,117 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self.body_host.height = max(1,self._viewport[1]-self.activity_header.view.height-self.spacing)
         if self.statistics is not None:
             self.statistics.set_viewport(self.body_host.width,self.body_host.height)
-        wide = width >= 1000
-        compact = width < 800
-        if compact != self._scramble_compact:
-            self._scramble_compact = compact
-            self.scramble_text.expand = not compact
-            if compact:
-                # Keep the entire sequence readable even when the offline setup is long.
+        wide = width >= 960
+        phone = width < 600
+        # The scramble and review tools refer to different solves. Keep their
+        # labels visible on phones, with each pair on a separate line.
+        layout = 'phone' if phone else 'tablet' if width < 1060 else 'wide'
+        if layout != self._scramble_compact:
+            self._scramble_compact = layout
+            top = ft.Row([self._scramble_nav, self._filter_controls], height=36,
+                         alignment=ft.MainAxisAlignment.SPACE_BETWEEN, spacing=2)
+            if phone:
                 self._scramble_panel.content = ft.Column([
-                    ft.Column([self.scramble_text], expand=True, scroll=ft.ScrollMode.AUTO),
-                    ft.Row([self._filter_controls, self._scramble_actions], wrap=True, spacing=4, run_spacing=0,
+                    ft.Row([self._scramble_nav, self.filter_button], height=34, spacing=0,
                            alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                ], spacing=2)
+                    self._moves,
+                    ft.Row([self.learned_switch], height=32, alignment=ft.MainAxisAlignment.CENTER),
+                    self._scramble_actions], spacing=3)
             else:
-                self._scramble_panel.content = ft.Row(
-                    [self.scramble_text, self._scramble_actions, self._filter_controls], spacing=10)
-        scramble_height = (160 if width < 375 else 124) if compact else (76 if wide else 90)
-        main_height = max(120, height - self.activity_header.view.height - scramble_height - 24)
-        # Very short phone windows can scroll the complete workspace rather
-        # than clip the second row of named analysis actions or history footer.
-        short = not wide and main_height < 240
-        self._timer_body.scroll = ft.ScrollMode.AUTO if short else None
-        if short:
-            main_height = 240
-        self._scramble_panel.height = scramble_height
+                self._scramble_panel.content = ft.Column([top, ft.Row([self._moves, self._scramble_actions],
+                    spacing=12, expand=True)], spacing=4)
+        self._moves.expand = True
+        self._scramble_panel.padding = ft.Padding.symmetric(horizontal=10 if phone else 18, vertical=9)
         self._scramble_panel.width = width
+        self.scramble_text.size = 16 if phone else 18 if width < 1200 else 20
+        self.scramble_text.weight = ft.FontWeight.W_500
+        self.scramble_text.text_align = ft.TextAlign.CENTER if phone else ft.TextAlign.LEFT
+        self.session_dropdown.width = min(165, max(98, width - 190))
         self._timer_body.width = width
-        self.scramble_text.size = 17 if wide else 14
-        self.session_dropdown.width = min(150, max(86, width - 182))
-        self.success_button.content = present(message('Success') if width >= 600 else message('OK'))
-        for button in (self.success_button, self.plus2_button, self.dnf_button, self.memo_button, self.corner_analysis_button):
-            button.height = 30 if width < 600 else 36
+        for button in (self.scramble_memo_button, self.corner_walkthrough_button, self.memo_button,
+                       self.corner_analysis_button, self.success_button, self.plus2_button, self.dnf_button):
+            button.height = 34 if phone else 38
             button.style = ft.ButtonStyle(
-                padding=ft.Padding.symmetric(horizontal=6 if width < 600 else 10, vertical=4),
-                text_style=ft.TextStyle(size=11 if width < 600 else 13))
+                padding=ft.Padding.symmetric(horizontal=5 if phone else 12, vertical=3),
+                bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+                shape=ft.RoundedRectangleBorder(radius=9),
+                text_style=ft.TextStyle(size=12 if phone else 13, weight=ft.FontWeight.W_600))
+        self._scramble_actions.tight = not phone
+        self._scramble_nav.controls[0].visible = width >= 320
+        self._scramble_panel.height = scramble_height = 191 if phone else 132 if width < 1060 else 114
         self._stats_panel.visible = wide
         self._stats_button.visible = not wide
+        main_height = self.body_host.height - scramble_height - 12
+        minimum = 354 if wide else 414 if phone else 396
+        self._timer_body.scroll = ft.ScrollMode.AUTO if main_height < minimum else None
+        main_height = max(main_height, minimum)
         if wide:
-            history_width = min(420, max(340, width * 0.29))
-            timer_width = width - history_width - 20
+            history_width = min(430, max(340, width * .30))
+            timer_width = width - history_width - 14
             history_height = timer_height = main_height
             self._timer_workspace.expand = True
             self.history_panel.width = history_width
             if self._timer_layout_wide is not True:
-                self._timer_workspace.controls = [self._timer_stage, self._result_row, self._stats_panel]
-                self._main_region.controls = [ft.Row([
-                    self._timer_workspace, self.history_panel,
-                ], spacing=20, vertical_alignment=ft.CrossAxisAlignment.STRETCH)]
+                self._timer_workspace.controls = [self._timer_stage, self._stats_panel]
+                self._main_region.controls = [ft.Row([self._timer_workspace, self.history_panel],
+                    spacing=14, vertical_alignment=ft.CrossAxisAlignment.STRETCH)]
         else:
             timer_width = width
-            history_height = min(220, max(100, main_height * 0.37))
-            history_height = min(history_height, main_height - 72)
+            history_height = min(280, max(160, main_height * .39))
             timer_height = main_height - history_height - 12
             self._timer_workspace.expand = False
             self.history_panel.width = width
             if self._timer_layout_wide is not False:
-                self._timer_workspace.controls = [self._timer_stage, self._result_row]
-                self._main_region.controls = [ft.Column([
-                    self._timer_workspace, self.history_panel,
-                ], spacing=12)]
+                self._timer_workspace.controls = [self._timer_stage]
+                self._main_region.controls = [ft.Column([self._timer_workspace, self.history_panel], spacing=12)]
         self._timer_layout_wide = wide
         self._main_region.controls[0].height = main_height
-        self._timer_workspace.width = timer_width
+        self._timer_workspace.width = self._timer_stage.width = self._stats_panel.width = timer_width
         self._timer_workspace.height = timer_height
-        self._timer_stage.width = timer_width
-        self._stats_panel.width = timer_width
-        self._result_row.width = timer_width
-        self._stats_panel.height = 40
-        self._result_row.height = 64 if width < 600 else 40
-        # Desktop gives the time the full remaining left panel. Compact
-        # screens keep statistics accessible from the history header.
-        self._timer_stage.height = max(24, timer_height - (self._result_row.height + (self._stats_panel.height + 24 if wide else 12)))
-        self._timer_stage.content.controls = [self.timer_text]
-        if self._timer_stage.height >= 64:
-            self._timer_stage.content.controls.append(self.status_text)
-        if self._timer_stage.height >= 128:
-            self._timer_stage.content.controls.append(self._timer_hint)
-        if self._timer_stage.height >= 160:
-            self._timer_stage.content.controls.append(self.copy_notice)
-        self._timer_stage.tooltip = tr('Hold Space to arm · Release to start · Any key to stop')
+        self._stats_panel.height = 86
+        self._timer_stage.height = timer_height - (98 if wide else 0)
+        self._clock.spacing = 5 if self._timer_stage.height < 330 else 12
+        self._timer_hint.size = 12 if phone else 14
+        self._clock_label.size = 12 if phone else 14
+        for i, cell in enumerate(self._metrics):
+            cell.padding = ft.Padding.only(left=12 if timer_width < 820 else 24)
+            self.metric_values[i].size = 18 if timer_width < 820 else 22
+            cell.border = ft.Border.only(left=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)) if i else None
+            cell.height = 56
+        self._result_row.width = timer_width - 20
         self.history_panel.height = history_height
-        self.history.height = max(1, history_height - 100)
+        self.history.height = history_height - 100
         self._main_region.height = main_height
         self._main_region.width = width
         self._timer_width = timer_width
-        self._adjust_timer_font()
+        self._update_analysis_availability()
+        self._update_clock()
 
-    def _adjust_timer_font(self):
-        if hasattr(self, "_timer_stage"):
-            glyphs = max(7, len(self.timer_text.value or "0.00"))
-            self.timer_text.size = max(22, min(128, self._timer_stage.height * 0.34,
-                                             (self._timer_width - 32) / (glyphs * 0.62)))
+    def _update_clock(self):
+        if not hasattr(self, "_timer_stage"):
+            return
+        narrow = self._timer_width < 610
+        glyphs = max(6, len(self.timer_text.value or "0.00"))
+        solves = self.state.data.practice_solves
+        show_result = (self.last_solve_index is not None and 0 <= self.last_solve_index < len(solves)
+                       and not self.running and not self.holding_space)
+        self._result_row.visible = show_result
+        self._timer_hint.visible = not show_result
+        self._timer_hint.value = (tr('Any key to stop') if self.running else
+            tr('Release to start') if self.armed else
+            tr('Hold Space to arm · Release to start · Any key to stop'))
+        reserve = (142 if narrow else 108) if show_result else 92
+        self.timer_text.size = max(26, min(164, (self._timer_stage.height - reserve) * .69,
+                                             (self._timer_width - 44) / (glyphs * .58)))
+        result_label = tr('Last solve')
+        if show_result and self.last_solve_index != len(solves) - 1:
+            result_label = tr('Saved solve #{0}', self.last_solve_index + 1)
+        self._clock_label.value = (tr('Timing') if self.running else tr('Ready') if self.armed else
+            tr('Hold Space') if self.holding_space else
+            self.copy_notice.value if self.copy_notice.opacity else
+            result_label if show_result else tr('Check scramble') if self._scramble_error else
+            self.status_text.value or tr('Ready to solve'))
+        self._dot.bgcolor = SUCCESS_COLOR if self.armed else ft.Colors.PRIMARY
 
     def _load_older_solves(self, e=None):
         self.history_limit += 50
@@ -427,8 +483,10 @@ class PracticePage(ThemeAwarePage, ft.Column):
     def _show_session_stats(self, e=None):
         dialog = ft.AlertDialog(
             title=ft.Text(tr('Session statistics'), color=ft.Colors.ON_SURFACE),
-            content=ft.Text(present(self.stats_text.value.replace('    ', '\n')),
-                            color=ft.Colors.ON_SURFACE),
+            content=ft.Column([ft.Row([
+                ft.Text(label, color=ft.Colors.ON_SURFACE_VARIANT, expand=True),
+                ft.Text(value.value, color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_600)
+            ]) for label, value in zip(self._metric_labels, self.metric_values)], width=270, tight=True),
             actions=[ft.TextButton(tr('Close'), on_click=lambda e: self._close_session_stats())],
         )
         show_themed_dialog(self.page, dialog, self.state.data.dark_mode, self.state.data.light_theme)
@@ -686,6 +744,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
                 self._safe_update()
                 return
             self._timing_scheme = self.state.data.active_scheme
+            self._before_hold = (self.timer_text.value, self.status_text.value)
             self.holding_space = True
             self.armed = False
             self.status_text.value = ""
@@ -709,7 +768,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
             # Released before the arm delay elapsed -- a quick tap, not a
             # hold. Cancel rather than starting the timer.
             self._reset_hold_state()
-            self.status_text.value = ""
+            self.timer_text.value, self.status_text.value = self._before_hold
             self._safe_update()
 
     async def _arm_after_delay(self):
@@ -799,11 +858,21 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self.learned_switch.disabled = self.running or self.holding_space
         self.filter_button.disabled = self.learned_switch.disabled
         self.session_dropdown.disabled = self.running or self.holding_space
+        if hasattr(self, "copy_scramble"): self.copy_scramble.disabled = self.session_dropdown.disabled or not self.current_scramble
+        if hasattr(self, "_reset_button"): self._reset_button.disabled = self.session_dropdown.disabled
         if hasattr(self, "activity_header"):
             self.activity_header.picker.disabled = self.running or self.holding_space
         current_disabled = self.running or self.holding_space or not self.current_scramble or bool(self._scramble_error)
         eligible = self.last_solve_index is not None and 0 <= self.last_solve_index < len(self.state.data.practice_solves)
         result_disabled = self.running or self.holding_space or not eligible
+        for button in (self.success_button, self.plus2_button, self.dnf_button):
+            button.disabled = result_disabled
+        if eligible and not result_disabled:
+            last = self.state.data.practice_solves[self.last_solve_index]
+            for button, selected, color in ((self.success_button, not last.dnf and not last.plus2, SUCCESS_COLOR),
+                    (self.plus2_button, last.plus2, ft.Colors.PRIMARY), (self.dnf_button, last.dnf, ft.Colors.ERROR)):
+                button.style.color = color if selected else ft.Colors.ON_SURFACE_VARIANT
+                button.style.side = ft.BorderSide(1, color if selected else ft.Colors.TRANSPARENT)
         for button, name, size, disabled in (
                 (self.scramble_memo_button, 'memo', 20, current_disabled),
                 (self.corner_walkthrough_button, 'walkthrough', 20, current_disabled),
@@ -816,7 +885,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
 
     def _safe_update(self):
         self._update_analysis_availability()
-        self._adjust_timer_font()
+        self._update_clock()
         if self.page is not None:
             self.update()
 
@@ -958,15 +1027,17 @@ class PracticePage(ThemeAwarePage, ft.Column):
 
     def _refresh_stats_and_history(self, update=True):
         self._update_analysis_availability()
+        self._update_clock()
         solves = self.state.data.practice_solves
         if self._history_session != self.state.data.active_practice_session:
             self._history_session = self.state.data.active_practice_session
             self.history_limit = 50
-        successes, best = 0, None
+        successes, best, total_time = 0, None, 0
         for solve in solves:
             if not solve.dnf:
                 successes += 1
                 t = _effective_centiseconds(solve)
+                total_time += t
                 best = t if best is None else min(t,best)  # The fastest history entry stays green.
         ao5 = _wca_average(solves, 5)
         ao12 = _wca_average(solves, 12)
@@ -979,7 +1050,17 @@ class PracticePage(ThemeAwarePage, ft.Column):
 
         metric_texts = (compose('{0}/{1}', successes, len(solves)), fmt_avg(ao5), fmt_avg(ao12))
         self.stats_text.value = (tr('Successful / total: {0}    Ao5: {1}    Ao12: {2}', metric_texts[0], metric_texts[1], metric_texts[2]))
-        for control, value in zip(self.metric_values, metric_texts):
+        if hasattr(self, "_rate_bar"):
+            rate = successes / len(solves) if solves else 0
+            self._rate_bar.value = rate
+            self._success_count.value = metric_texts[0]
+            self._success_count.visible = len(solves) < 1000
+            summary = [f"{rate:.0%}" if solves else "—",
+                       fmt_avg(round(total_time / successes) if successes else None), fmt_avg(best),
+                       *metric_texts[1:]]
+        else:
+            summary = []
+        for control, value in zip(self.metric_values, summary):
             control.value = present(value)
         shown = min(len(solves), self.history_limit)
         self.history_meta.value = tr('{0}/{1} solves', shown, len(solves))
@@ -1022,7 +1103,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
                         ft.Row([
                             ft.Text(present(compose('#{0}', idx + 1)), width=36, size=11, color=ft.Colors.ON_SURFACE_VARIANT),
                             ft.Container(
-                                content=ft.Text(present(result), size=16, weight=ft.FontWeight.W_600, color=result_color),
+                                content=ft.Text(present(result), size=17, weight=ft.FontWeight.W_600, color=result_color),
                                 expand=True, tooltip=tr('Click to copy time + scramble'),
                                 padding=ft.Padding.symmetric(vertical=4),
                                 on_click=lambda e, s=solve: self._copy_time_and_scramble(s),
@@ -1032,11 +1113,11 @@ class PracticePage(ThemeAwarePage, ft.Column):
                             ft.IconButton(feature_icon('walkthrough', 18), width=32, height=32, padding=4,
                                           tooltip=tr('3-style analysis · saved solve'),
                                           on_click=lambda e, s=solve: self._open_analysis(s.scramble)),
-                            ft.IconButton(ft.Icons.DELETE_OUTLINE, icon_size=17, width=32, height=32, padding=4, tooltip=tr('Delete solve'),
+                            ft.IconButton(ft.Icons.DELETE_OUTLINE, icon_size=17, icon_color=ft.Colors.ON_SURFACE_VARIANT, width=32, height=32, padding=4, tooltip=tr('Delete solve'),
                                           on_click=lambda e, i=idx: self._delete_solve(i)),
                         ], spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER),
                         ft.GestureDetector(
-                            content=ft.Text(present(solve.scramble), size=11, max_lines=2,
+                            content=ft.Text(present(solve.scramble), size=12, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS,
                                             color=ft.Colors.ON_SURFACE_VARIANT, tooltip=tr('Click to copy scramble')),
                             on_tap=lambda e, text=solve.scramble: self._copy_text(text, message('Scramble copied')),
                         ),
@@ -1045,17 +1126,25 @@ class PracticePage(ThemeAwarePage, ft.Column):
                     border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
                 )
             )
-        self.history.controls = rows or [ft.Text(tr('No solves yet.'), italic=True, color=ft.Colors.ON_SURFACE)]
+        self.history.controls = rows or [ft.Container(ft.Column([
+            ft.Icon(ft.Icons.TIMER_OUTLINED, size=26, color=ft.Colors.PRIMARY),
+            ft.Text(tr('No solves yet.'), size=14, color=ft.Colors.ON_SURFACE_VARIANT)],
+            spacing=6, horizontal_alignment=ft.CrossAxisAlignment.CENTER), alignment=ft.Alignment.CENTER,
+            padding=10)]
         if update:
             self._safe_update()
 
     def _copy_text(self, text: str, message: str = message('Copied')):
+        self.page.run_task(self._write_clipboard, str(text), message)
+
+    async def _write_clipboard(self, text, notice):
         try:
-            self.page.set_clipboard(text)
-            self._show_copy_notice(message)
+            await ft.Clipboard().set(text)
+        except (RuntimeError, ft.FletException, TimeoutError):
+            notice = tr('Could not copy')
+        if self.active:
+            self._show_copy_notice(notice)
             self._focus_keyboard_listener()
-        except Exception:
-            pass
 
     def _show_copy_notice(self, message: str):
         self._copy_notice_token += 1
@@ -1089,10 +1178,20 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self._copy_text(compose('{0} - {1}', result, solve.scramble), message('Time + scramble copied'))
 
     def _delete_solve(self, index: int):
+        if self.running or self.holding_space:
+            return
         self.state.delete_practice_solve(index)
-        self.last_solve_index = None
+        if self.last_solve_index == index:
+            self._clear_result()
+        elif self.last_solve_index is not None and self.last_solve_index > index:
+            self.last_solve_index -= 1
         self._refresh_stats_and_history()
         self._focus_keyboard_listener()
+
+    def _clear_result(self):
+        self.last_solve_index = None
+        self.timer_text.value = "0.00"
+        self.status_text.value = ""
 
     def _confirm_reset(self, e=None):
         def close(dialog=None):
@@ -1100,7 +1199,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
 
         def reset(dialog=None):
             self.state.reset_practice_session()
-            self.last_solve_index = None
+            self._clear_result()
             close()
             self._refresh_stats_and_history()
             self._focus_keyboard_listener()
