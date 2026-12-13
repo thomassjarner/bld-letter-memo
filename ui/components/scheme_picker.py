@@ -6,6 +6,8 @@ from ui.language import tr
 
 def scheme_picker(state, on_select, *, width=176):
     field = ft.Dropdown(
+        border_color=ft.Colors.OUTLINE_VARIANT, border_radius=10,
+        filled=True, fill_color=ft.Colors.SURFACE_CONTAINER_LOWEST,
         label=tr('Letter scheme'), width=width, height=48, dense=True,
         text_size=13, color=ft.Colors.ON_SURFACE,
         content_padding=ft.Padding.symmetric(horizontal=10, vertical=6),

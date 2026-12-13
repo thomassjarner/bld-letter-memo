@@ -74,6 +74,65 @@ def _format(setup, a, b):
     return f'[{" ".join(setup)}: {body}]' if setup else body
 
 
+@lru_cache(maxsize=1024)
+def concise_notation(source):
+    """Shorten a conjugator without replacing the underlying execution.
+
+    Rotate the four arms of the commutator through its setup, or pull
+    a commuting setup turn into an insertion. Never bury a long setup
+    in two complex arms or split an existing one-turn interchange.
+    """
+    if ':' not in source or ',' not in source:
+        return source
+    parts = _notation_parts(source)
+    if not parts:
+        return source
+    setup, left, right = parts
+    if not setup or len(setup) > 24 or max(len(left), len(right)) > 12:
+        return source
+    target = execution_signature(parse_algorithm(source).moves)
+    def clean(moves):
+        simple = simplify_moves(moves)
+        normal = _normal_moves(execution_signature(simple))
+        return normal if len(normal) < len(simple) else simple
+
+    def score(s, a, b):
+        # Prefer a traditional single interchange and compact insertion.
+        return (len(s), min(len(a), len(b)), len(a) + len(b))
+
+    best, answer = score(*parts), source
+    queue = deque([(clean(setup), left, right)])
+    seen = set()
+    while queue and len(seen) < 48:
+        s, a, b = queue.popleft()
+        if (s, a, b) in seen or not a or not b:
+            continue
+        seen.add((s, a, b))
+        if (score(s, a, b) < best and len(s) < len(setup)
+                and min(len(a), len(b)) <= min(len(left), len(right))
+                and max(len(a), len(b)) <= max(5, len(left), len(right))
+                and len(s)+len(a)+len(b) <= sum(map(len, parts)) + int(len(setup) >= 4 or max(len(a),len(b)) <= 3)):
+            expr = _format(s, a, b)
+            if expr and execution_signature(parse_algorithm(expr).moves) == target:
+                best, answer = score(s, a, b), expr
+        if not s:
+            continue
+        # [A,B] = A [B,A'] A' = B [B',A] B'.
+        for arm, x, y in ((a, b, inverse_moves(a)), (b, inverse_moves(b), a)):
+            prefix = clean(s + arm)
+            if len(prefix) < len(s):
+                queue.append((prefix, x, y))
+        # A final run of parallel layers can be peeled in either order.
+        for i in range(len(s)-1, -1, -1):
+            if move_spec(s[i])[0] != move_spec(s[-1])[0]:
+                break
+            c = (s[i],)
+            x, y = (clean(c + arm + inverse_moves(c)) for arm in (a, b))
+            if min(len(x), len(y)) == 1 and max(len(x), len(y)) <= 5:
+                queue.append((s[:i]+s[i+1:], x, y))
+    return answer
+
+
 @lru_cache(maxsize=1)
 def _known_forms():
     found = {}
@@ -101,7 +160,7 @@ def find_commutator(source, *, max_checks=5000, max_seconds=.45):
         candidate = parse_algorithm(expression)
         if (execution_signature(candidate.moves) == target
                 and algorithm_states(candidate)[-1] == algorithm_states(original)[-1]):
-            return CommutatorResult(expression, method)
+            return CommutatorResult(concise_notation(expression), method)
         return None
 
     parts = _notation_parts(source)

@@ -70,13 +70,15 @@ def _state(choices, frames):
 
 
 def _learned_solve(state, scheme, records, pools, allow_cycle_breaks):
+    traced = {}
     for kind, pool in pools.items():
         plan = plan_for_state(state, scheme, records, kind)
         if (not plan.steps or plan.parity_target or plan.remaining_twists or
                 (not allow_cycle_breaks and plan.trace_field('cycle_breaks')) or
                 any(part.case_id not in pool for step in plan.steps for part in step.parts)):
-            return False
-    return True
+            return None
+        traced[kind] = tuple(part.case_id for step in plan.steps for part in step.parts)
+    return traced
 
 
 @lru_cache(maxsize=2)
@@ -101,7 +103,7 @@ def _face_setup(choices, frames):
     return ' '.join(simplify_moves(moves))
 
 
-def generate_learned(category, rng, scheme, records, *, allow_cycle_breaks=False, case_filters=None):
+def generate_learned(category, rng, scheme, records, *, allow_cycle_breaks=False, case_filters=None, deck=None):
     if category not in ('corners','edges','all'):
         raise ValueError('Unknown piece type')
     if scheme is None:
@@ -117,7 +119,15 @@ def generate_learned(category, rng, scheme, records, *, allow_cycle_breaks=False
         }[category])
     unverified = (message('Could not verify a scramble with these case filters and this scheme.') if case_filters is not None
                   else message('Could not verify a learned-only scramble for this scheme.'))
-    pools, frames, counts = {}, {}, {}
+    # Each activity owns its deck. Only the cases in a verified trace are
+    # consumed; a cycle break can change the pairs we originally sampled.
+    context = (scheme.name, category, keys, allow_cycle_breaks)
+    if deck is None:
+        deck = {}
+    if deck.get('context') != context:
+        deck.clear()
+        deck['context'] = context
+    pools, frames, counts, remaining = {}, {}, {}, {}
     for kind in ('corners','edges'):
         pool = tuple(k for k in keys if three_style.family_name(k)==kind)
         if not pool: continue
@@ -126,7 +136,13 @@ def generate_learned(category, rng, scheme, records, *, allow_cycle_breaks=False
         frame = catalog_frame(buffer,kind)
         pools[kind] = pool
         frames[kind] = (buffer, {v:k for k,v in frame.stickers.items()})
-        counts[kind] = rng.randint(1,min(3 if kind=='corners' else 5,len(pool)))
+        unseen, previous = deck.get(kind, (set(pool), ()))
+        if not unseen:
+            unseen = set(pool)
+        remaining[kind] = unseen
+        fresh = [k for k in pool if k in unseen and k not in previous]
+        pools[kind] = fresh or [k for k in pool if k in unseen]
+        counts[kind] = rng.randint(1, min(3 if kind=='corners' else 5, len(pools[kind])))
 
     # Overlaps can create secondary cycles. Accept them only when the user's
     # actual cycle-break order still uses learned cases. Disjoint pairs form
@@ -135,7 +151,8 @@ def generate_learned(category, rng, scheme, records, *, allow_cycle_breaks=False
         choices = {k:_select(p,counts[k],rng,disjoint) for k,p in pools.items()}
         state = _state(choices,frames)
         try:
-            if state != SOLVED and _learned_solve(state,scheme,records,pools,allow_cycle_breaks):
+            traced = _learned_solve(state,scheme,records,pools,allow_cycle_breaks)
+            if traced and all(len(set(ids)) == len(ids) for ids in traced.values()):
                 break
         except ValueError:
             if disjoint:
@@ -145,7 +162,11 @@ def generate_learned(category, rng, scheme, records, *, allow_cycle_breaks=False
 
     def checked(relative):
         source = in_scramble_frame(relative, scheme)
-        return source if simulate(source, scheme.memo_up, scheme.memo_front, scheme.scramble_from_own_orientation)==state else None
+        if simulate(source, scheme.memo_up, scheme.memo_front, scheme.scramble_from_own_orientation) != state:
+            return None
+        for kind, ids in traced.items():
+            deck[kind] = (remaining[kind].difference(ids), ids)
+        return source
     try:
         solution = solve_facelets(state_facelets(state))
     except Exception:

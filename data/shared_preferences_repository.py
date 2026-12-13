@@ -26,6 +26,7 @@ class SharedPreferencesAppDataRepository(AppDataRepository):
     SHADOW_KEY = "bld-letter-memo.app-data.shadow"
     ROLLBACK_KEY = "bld-letter-memo.app-data.rollback"
     PREFERENCES_KEY = "bld-letter-memo.workspace-preferences"
+    TRAINER_KEY = "bld-letter-memo.trainer-practice"
     LANGUAGE_KEY = "bld-letter-memo.interface-language"
     CLOUD_CURRENT_KEY = "bld-letter-memo.cloud-local-revision"
     asynchronous_saves = True
@@ -34,6 +35,8 @@ class SharedPreferencesAppDataRepository(AppDataRepository):
         self._page = page
         self._prefs = prefs
         self._data = initial
+        self.trainer_preferences = {}
+        self._trainer_lock = asyncio.Lock()
         self._persisted_payload = persisted_payload
         self._pending_payload: str | None = None
         self._deleted_memo_attempts: set[str] = set()
@@ -43,6 +46,16 @@ class SharedPreferencesAppDataRepository(AppDataRepository):
         self._idle.set()
         self.cloud_anchor = self.cloud_owner = None
         self._cloud_tracking = None
+
+    def save_trainer_preferences(self):
+        self._page.run_task(self._save_trainer_preferences)
+
+    async def _save_trainer_preferences(self):
+        async with self._trainer_lock:
+            try:
+                await self._put(self.TRAINER_KEY, json.dumps(self.trainer_preferences))
+            except Exception:
+                self._status(message('Trainer changes are available in this tab only.'))
 
     async def load_language(self):
         from core.messages import normalize_language
@@ -165,6 +178,13 @@ class SharedPreferencesAppDataRepository(AppDataRepository):
             pass
 
         repo = cls(page, prefs, initial, persisted_payload)
+        try:
+            practice = json.loads(await prefs.get(cls.TRAINER_KEY) or '{}')
+            if isinstance(practice, dict):
+                repo.trainer_preferences = {k:practice[k] for k in ('corners','edges')
+                                            if isinstance(practice.get(k), dict)}
+        except Exception:
+            pass  # A local trainer preference must never block workspace recovery.
         repo.cloud_anchor,repo.cloud_owner = anchor,owner
         return repo
 

@@ -33,7 +33,7 @@ class CornerWalkthrough(ThemeAwarePage, ft.Column):
         self.viewer.pause_after_stage = True
         self.open_case_callback = None
         self.scramble = ft.TextField(label=tr('Scramble'), hint_text=tr('Paste a real 3×3 scramble'),
-            multiline=True, min_lines=1, max_lines=3, text_size=13, color=ft.Colors.ON_SURFACE,
+            multiline=True, min_lines=1, max_lines=3, text_size=16, border_radius=10, border_color=ft.Colors.OUTLINE_VARIANT, color=ft.Colors.ON_SURFACE,
             label_style=ft.TextStyle(size=11, color=ft.Colors.ON_SURFACE_VARIANT),
             hint_style=ft.TextStyle(size=12, color=ft.Colors.ON_SURFACE_VARIANT),
             on_change=self._input_changed, on_submit=self.generate)
@@ -52,14 +52,14 @@ class CornerWalkthrough(ThemeAwarePage, ft.Column):
             label_text_style=ft.TextStyle(size=11), on_change=self._pause_changed,
             tooltip=tr('Stop after each algorithm. Press Continue to next alg when you are ready.'))
         self.viewer.display_switches.controls.append(self.pause_switch)
-        self.edge_view = ft.Dropdown(label=tr('Edges'), value='scrambled', width=220, height=42, dense=True,
+        self.edge_view = ft.Dropdown(label=tr('Edges'), border_radius=10, border_color=ft.Colors.OUTLINE_VARIANT, value='scrambled', width=220, height=42, dense=True,
             text_size=12, color=ft.Colors.ON_SURFACE,
             label_style=ft.TextStyle(size=11, color=ft.Colors.ON_SURFACE_VARIANT),
             options=[ft.DropdownOption('hidden', tr('Hide edge colors')),
                      ft.DropdownOption('solved', tr('Show solved edges')),
                      ft.DropdownOption('scrambled', tr('Show scrambled edges'))], on_select=self._edge_changed,
             tooltip=tr('Solved-edge preview uses UF and your chosen parity helper. Edges move naturally during each alg.'))
-        self.corner_view = ft.Dropdown(label=tr('Corners'), tooltip=tr('Corner display'), value='scrambled', visible=False, width=220, height=42, dense=True,
+        self.corner_view = ft.Dropdown(label=tr('Corners'), tooltip=tr('Corner display'), border_radius=10, border_color=ft.Colors.OUTLINE_VARIANT, value='scrambled', visible=False, width=220, height=42, dense=True,
             text_size=12, color=ft.Colors.ON_SURFACE, label_style=ft.TextStyle(size=11, color=ft.Colors.ON_SURFACE_VARIANT),
             options=[ft.DropdownOption('hidden', tr('Hide corner colors')),
                      ft.DropdownOption('solved', tr('Show solved corners')),
@@ -229,17 +229,17 @@ class CornerWalkthrough(ThemeAwarePage, ft.Column):
                         ft.IconButton(ft.Icons.PLAY_ARROW, tooltip=tr('Play this algorithm'), icon_size=20,
                             width=32, height=32, padding=4, on_click=lambda e, index=i: self._select_step(index, play=True))], spacing=4),
                 ft.Text(present(compose('{0} → {1} → {2}', self.plan.buffer, step.first, step.second)), size=11, color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Row([ft.Container(ft.Text(present(stat), size=10, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Row([ft.Container(ft.Text(present(stat), size=11, color=ft.Colors.ON_SURFACE_VARIANT),
                     padding=ft.Padding.symmetric(horizontal=6, vertical=3), border_radius=5,
                     bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST) for stat in stats], spacing=5, run_spacing=5, wrap=True),
-                ft.Text(tr('Commutator'), size=10, color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Text(present(notation or message('No short commutator found for this execution.')), size=12 if notation else 11,
+                ft.Text(tr('Commutator'), size=11, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Text(present(notation or message('No short commutator found for this execution.')), size=14 if notation else 12,
                     selectable=True, font_family='monospace' if notation else None,
                     color=ft.Colors.PRIMARY if notation else ft.Colors.ON_SURFACE_VARIANT),
-                ft.Text(tr('Final alg'), size=10, color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Text(present(join_text(' ', step.moves)), size=12, selectable=True, font_family='monospace', color=ft.Colors.ON_SURFACE,
+                ft.Text(tr('Final alg'), size=11, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Text(present(join_text(' ', step.moves)), size=14, selectable=True, font_family='monospace', color=ft.Colors.ON_SURFACE,
                     tooltip=present(join_text(' ', step.moves))),
-                ft.Text(present(provenance), size=10, color=ft.Colors.ON_SURFACE_VARIANT, max_lines=2, tooltip=present(provenance)),
+                ft.Text(present(provenance), size=11, color=ft.Colors.ON_SURFACE_VARIANT, max_lines=2, tooltip=present(provenance)),
                 ft.TextButton(tr('Open case & edit alg'), icon=ft.Icons.OPEN_IN_NEW,
                     on_click=lambda e, selected=part: self._open_step_case(selected)),
             ], spacing=5, tight=True), padding=10))

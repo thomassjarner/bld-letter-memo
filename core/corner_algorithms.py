@@ -5,6 +5,7 @@ remain round-trippable in backups, but are not offered or executed as defaults.
 Personal algorithms and their explicit preferences still take precedence.
 """
 from core.messages import message
+from core.commutator_finder import concise_notation
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cached_property, lru_cache
@@ -29,7 +30,7 @@ def case_source_url(key):
 @dataclass(frozen=True)
 class BuiltinAlgorithm:
     id: str
-    alg: str
+    original_notation: str
     origin: str
     position: str
     source_count: int
@@ -39,6 +40,10 @@ class BuiltinAlgorithm:
     raw_alg: str
     commutator: str
     sources: tuple[str, ...]
+
+    @cached_property
+    def alg(self):
+        return concise_notation(self.original_notation)
 
     @cached_property
     def name(self):

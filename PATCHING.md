@@ -1,3 +1,19 @@
+# Update to 2.66.0
+
+Put the ZIP or its extracted folder on your **Desktop** alongside `letterpairscheme-helper-web`. Run:
+
+```sh
+cd ~/Desktop/letterpairscheme-helper-web &&
+release="$HOME/Desktop/bld-letter-memo-web-2.66.0" &&
+{ [ -d "$release" ] || unzip -q "$release.zip" -d "$HOME/Desktop"; } &&
+rsync -a --exclude='/.git/' --exclude='/.github/' --exclude='/cloud/' --exclude='.dev.vars*' "$release/" ./ &&
+git add -- ui core data/shared_preferences_repository.py tests README.md CHANGELOG.md UI_CHANGES.md PATCHING.md &&
+{ git diff --cached --quiet || git commit -m "Release 2.66.0: balanced practice, smoother steps and shorter setups"; } &&
+git push origin main
+```
+
+After GitHub Pages publishes, open a 3-style case and try Next and Previous beside Play. No Worker deployment or data migration is needed.
+
 # Update to 2.65.0
 
 Put the ZIP or its extracted folder on your **Desktop** alongside `letterpairscheme-helper-web`. Run:

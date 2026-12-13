@@ -177,3 +177,19 @@ def test_regular_browse_still_starts_with_the_cube_and_an_open_editor():
     assert view.algorithm_editor.visible and not isinstance(view.algorithm_editor, ft.ExpansionTile)
     assert view.viewer.controls[0] is view.viewer.canvas
     assert view.case_canvas_top + view.viewer.canvas.height <= view.body.height
+
+
+def test_optional_shorter_setup_preserves_a_manual_execution():
+    from ui.components.algorithm_converter import AlgorithmConverter
+    from core.case_metrics import setup_count
+    editor = AlgorithmConverter()
+    original = "[Rw2 U': [M, U2]]"
+    editor.load(original)
+    final = editor.final_alg.value
+    assert editor.source == original and editor.shorter.visible
+    editor._shorten()
+    assert setup_count(editor.source) == 1
+    assert editor.final_alg.value == final
+    assert execution_signature(parse_algorithm(editor.source).moves) == execution_signature(parse_algorithm(original).moves)
+    editor.load("[R U R', D]")
+    assert not editor.shorter.visible

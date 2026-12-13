@@ -35,10 +35,10 @@ class ScrambleMemoPage(ThemeAwarePage, ft.Column):
         self.scroll = ft.ScrollMode.AUTO
         self.tracer = ScrambleTracer()
         self.scramble = ft.TextField(
-            label=tr('Scramble'),
+            label=tr('Scramble'), border_radius=10, border_color=ft.Colors.OUTLINE_VARIANT,
             multiline=True,
             min_lines=1,
-            max_lines=3, dense=True, text_size=13,
+            max_lines=3, dense=True, text_size=16,
             hint_text=tr('Paste a 3x3 scramble here'),
         color=ft.Colors.ON_SURFACE, label_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT), hint_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT))
         self.error = ft.Text("", color=ft.Colors.ERROR)

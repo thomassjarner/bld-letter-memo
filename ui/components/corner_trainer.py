@@ -43,12 +43,27 @@ class CornerTrainer(ThemeAwarePage, ft.Column):
         self.statuses = {s: ft.Checkbox(label=tr(s.title()), value=True, label_style=ft.TextStyle(size=13),
                         on_change=self._filter_changed) for s in STATUSES}
         def target(label):
-            return ft.Dropdown(label=present(label), value='all', dense=True, height=42, text_size=13,
+            return ft.Dropdown(label=present(label), value='all', dense=True, height=48, text_size=13,
+                border_color=ft.Colors.OUTLINE_VARIANT, border_radius=10,
                 color=ft.Colors.ON_SURFACE, label_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT),
                 on_select=self._filter_changed, col={'xs':12,'sm':6})
         self.first_target, self.second_target = target(message('First target')), target(message('Second target'))
         self.favorites = ft.Checkbox(label=tr('Favorites only'), value=False, label_style=ft.TextStyle(size=13),
                                     on_change=self._filter_changed)
+        saved = self.state.trainer_preferences.get(self.kind, {})
+        def values(name):
+            raw = saved.get(name, [])
+            return {k for k in raw if isinstance(k,str)} if isinstance(raw, list) else set()
+        self.missed = values('missed').intersection(three_style.cases(self.kind))
+        for name, options in (('layers', self.subsets), ('statuses', self.statuses)):
+            selected = values(name).intersection(options)
+            if selected:
+                for k, c in options.items(): c.value = k in selected
+        for key, field in (('first', self.first_target), ('second', self.second_target)):
+            if saved.get(key) in self.family.TARGETS: field.value = saved[key]
+        self.favorites.value = saved.get('favorites') is True
+        self.layers_button = ft.TextButton(tr('Clear layers') if any(c.value for c in self.subsets.values())
+            else tr('All layers'), on_click=self._toggle_layers, height=32)
         self.match_text = ft.Text(size=13, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY)
         self.start_button = action_button(message('Start session'), primary=True, icon=ft.Icons.PLAY_ARROW, on_click=self._start)
         self.listing = ft.ListView(spacing=12, build_controls_on_demand=False, scroll=ft.ScrollMode.AUTO)
@@ -68,7 +83,24 @@ class CornerTrainer(ThemeAwarePage, ft.Column):
             self.first_target.value or 'all', self.second_target.value or 'all',
             frozenset(s for s,c in self.statuses.items() if c.value), bool(self.favorites.value))
 
+    def _toggle_layers(self, e=None):
+        select = not any(c.value for c in self.subsets.values())
+        for control in self.subsets.values():
+            control.value = select
+        self._filter_changed()
+
+    def _reset_filters(self, e=None):
+        for c in (*self.subsets.values(), *self.statuses.values()):
+            c.value = True
+        self.first_target.value = self.second_target.value = 'all'
+        self.favorites.value = False
+        self._filter_changed()
+
     def _filter_changed(self, e=None):
+        f = self.filters()
+        self.layers_button.content = tr('Clear layers') if f.subsets else tr('All layers')
+        self.state.remember_training(self.kind, layers=sorted(f.subsets), statuses=sorted(f.statuses),
+            first=f.first, second=f.second, favorites=f.favorites)
         matches = matching_cases(self.filters(), self.state.data.corner_case_library, self.kind)
         self.match_text.value = tr('{0} matching cases · one shuffled pass, no repeats', len(matches))
         self.start_button.disabled = not matches
@@ -147,6 +179,12 @@ class CornerTrainer(ThemeAwarePage, ft.Column):
 
     def _grade(self, remembered):
         if self.busy or not self.session or not self.session.grade(remembered): return
+        key = self.session.card.case_id
+        if not remembered:
+            self.missed.add(key)
+        elif not self.session.revealed:
+            self.missed.discard(key)
+        self.state.remember_training(self.kind, missed=sorted(self.missed))
         # Reveal after recording the rating, so this doesn't count as a hint.
         self._render(); self._update()
 
@@ -214,14 +252,30 @@ class CornerTrainer(ThemeAwarePage, ft.Column):
                 section_title(message('3-style edge trainer') if self.kind == 'edges' else message('3-style corner trainer'), ft.Icons.PSYCHOLOGY),
                 ft.Text(tr('{0} buffer · set up your cube, recall the alg, then rate each case once.', self.family.BUFFER), size=13, color=ft.Colors.ON_SURFACE_VARIANT),
                 panel(ft.Column([
-                    ft.Text(tr('Target layers · U = upper, E = middle, D = lower') if self.kind == 'edges' else tr('Target layers · choose one or more'), size=13, color=ft.Colors.ON_SURFACE),
-                    ft.Row(list(self.subsets.values()), wrap=True, spacing=12),
-                    ft.ResponsiveRow([self.first_target,self.second_target], spacing=12, run_spacing=10),
-                    ft.Text(tr('Learning status · choose one or more'), size=13, color=ft.Colors.ON_SURFACE),
-                    ft.Row(list(self.statuses.values()), wrap=True, spacing=12), self.favorites,
+                    ft.Row([self.start_button, ft.TextButton(tr('Reset filters'), icon=ft.Icons.RESTART_ALT,
+                        on_click=self._reset_filters)], wrap=True, spacing=8, run_spacing=4),
                     self.match_text,
-                    ft.Row([self.start_button], wrap=True),
-                ], spacing=12, tight=True)),
+                    *([ft.OutlinedButton(tr('Review missed cases · {0}', len(self.missed)), icon=ft.Icons.REPLAY,
+                        on_click=lambda _: self._start(cases=sorted(self.missed))),
+                       ft.Text(tr('Reviews use all missed cases on this device. Recall one without revealing it to remove it.'),
+                               size=12, color=ft.Colors.ON_SURFACE_VARIANT)] if self.missed else []),
+                ], spacing=8, tight=True)),
+                ft.ResponsiveRow([
+                    panel(ft.Column([
+                        ft.Text(tr('Target layers · U = upper, E = middle, D = lower') if self.kind == 'edges' else tr('Target layers · choose one or more'),
+                                size=14, weight=ft.FontWeight.W_600),
+                        ft.Column([ft.Row([ft.Container(c, width=76) for key,c in self.subsets.items()
+                                          if key.startswith(layer + '/')], wrap=True, spacing=6, run_spacing=0)
+                                   for layer in ('UED' if self.kind == 'edges' else 'UD')], spacing=0, tight=True),
+                        self.layers_button,
+                        ft.ResponsiveRow([self.first_target,self.second_target], spacing=12, run_spacing=10),
+                    ], spacing=12, tight=True), col={'xs':12, 'md':7}),
+                    panel(ft.Column([
+                        ft.Text(tr('Learning status · choose one or more'), size=14, weight=ft.FontWeight.W_600),
+                        ft.Column(list(self.statuses.values()), spacing=0, tight=True),
+                        self.favorites,
+                    ], spacing=12, tight=True), col={'xs':12, 'md':5}),
+                ], spacing=12, run_spacing=12),
                 ft.Text(tr('Use a solved cube for each setup. Recall ratings are separate from your saved learning status.'),
                         size=12, color=ft.Colors.ON_SURFACE_VARIANT)]
             if self.error: self.listing.controls.append(ft.Text(present(self.error), color=ft.Colors.ERROR))
@@ -257,7 +311,7 @@ class CornerTrainer(ThemeAwarePage, ft.Column):
                     size=13, color=ft.Colors.ON_SURFACE, expand=True),
             ft.TextButton(tr('End session'), height=32, on_click=self._summary),
         ], spacing=8)
-        self.listing.controls = [progress]
+        self.listing.controls = [progress, ft.ProgressBar(value=len(session.results)/len(session.deck), height=4)]
         if self.error:
             self.listing.controls += [ft.Text(present(self.error),color=ft.Colors.ERROR),
                 ft.TextButton(tr('Try again'),on_click=lambda e:self._prepare())]

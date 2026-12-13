@@ -33,8 +33,11 @@ class CubePainter:
                 shape.paint = ft.Paint(color=color, stroke_width=stroke, style=ft.PaintingStyle.STROKE
                                        if stroke else ft.PaintingStyle.FILL)
                 shape._cube_ink = ink
-            for element, (x,y) in zip(shape.elements, points):
-                element.x, element.y = x, y
+            # Stationary layers share the same coordinates throughout a turn.
+            if getattr(shape, '_vertices', None) != points:
+                for element, (x,y) in zip(shape.elements, points):
+                    element.x, element.y = x, y
+                shape._vertices = points
             shapes.append(shape)
 
         for tile in tiles:
@@ -53,6 +56,11 @@ class CubePainter:
                                           style=ft.TextStyle(weight=ft.FontWeight.W_600)))
             shape = self.texts[n_text]
             n_text += 1
+            stamp = (points, tile.label, tile.foreground)
+            if getattr(shape, '_label_stamp', None) == stamp:
+                shapes.append(shape)
+                continue
+            shape._label_stamp = stamp
             shape.x, shape.y = (x0+x2)/2, (y0+y2)/2
             shape.text = tile.label
             shape.style.color = tile.foreground

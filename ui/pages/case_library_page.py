@@ -26,7 +26,7 @@ from ui.theme_colors import ThemeAwarePage, apply_palette
 
 
 def field(**kwargs):
-    return ft.TextField(color=ft.Colors.ON_SURFACE,
+    return ft.TextField(border_color=ft.Colors.OUTLINE_VARIANT, border_radius=10, color=ft.Colors.ON_SURFACE,
         label_style=ft.TextStyle(size=11, color=ft.Colors.ON_SURFACE_VARIANT),
         hint_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT), **kwargs)
 
@@ -36,7 +36,7 @@ def dropdown(**kwargs):
     # is requested. Reserve the actual box so labels do not overlap.
     if 'height' in kwargs:
         kwargs['height'] = max(48, kwargs['height'])
-    return ft.Dropdown(color=ft.Colors.ON_SURFACE, text_size=12,
+    return ft.Dropdown(border_color=ft.Colors.OUTLINE_VARIANT, border_radius=10, color=ft.Colors.ON_SURFACE, text_size=12,
         content_padding=ft.Padding.symmetric(horizontal=10, vertical=6),
         label_style=ft.TextStyle(size=11, color=ft.Colors.ON_SURFACE_VARIANT), **kwargs)
 

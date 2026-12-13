@@ -6,7 +6,7 @@ import asyncio
 import flet as ft
 
 from core.algorithms import Algorithm, execution_moves, unsigned_half, performance_algorithm, parse_algorithm, simplified_algorithm, simplify_moves
-from core.commutator_finder import find_commutator, has_commutator_structure
+from core.commutator_finder import concise_notation, find_commutator, has_commutator_structure
 from ui.commutator_editing import (CommutatorEditor, constrain_selection, contains_square_bracket, empty_commutator,
                                    index_to_utf16, utf16_to_index)
 
@@ -47,12 +47,14 @@ class AlgorithmConverter(ft.Column):
         self.final_alg.on_blur = self.final_alg.on_submit = self._finish_final
         self.status = ft.Text(tr('Paste in either field; the other updates automatically.'), size=11,
                               color=ft.Colors.ON_SURFACE_VARIANT)
-        self.controls = [self.commutator, self.final_alg, self.status]
+        self.shorter = ft.TextButton(tr('Use shorter setup'), icon=ft.Icons.AUTO_FIX_HIGH,
+            visible=False, height=34, on_click=self._shorten)
+        self.controls = [self.commutator, self.shorter, self.final_alg, self.status]
         self._snapshots()
 
     def _field(self, label, hint, callback):
         return ft.TextField(label=present(label), hint_text=present(hint), multiline=True, min_lines=2, max_lines=5,
-            text_size=13, color=ft.Colors.ON_SURFACE,
+            text_size=14, border_radius=10, border_color=ft.Colors.OUTLINE_VARIANT, color=ft.Colors.ON_SURFACE,
             label_style=ft.TextStyle(size=12, color=ft.Colors.ON_SURFACE_VARIANT),
             hint_style=ft.TextStyle(size=11, color=ft.Colors.ON_SURFACE_VARIANT),
             autocorrect=False, enable_suggestions=False,
@@ -156,9 +158,20 @@ class AlgorithmConverter(ft.Column):
                     (index_to_utf16(result.text, start), index_to_utf16(result.text, end)))
         return '' if empty_commutator(result.text) else result.text
 
+    def _shorten(self, e=None):
+        self.sync(notify=False)
+        if self.shorter.visible and self.algorithm:
+            clean = simplified_algorithm(self.algorithm)
+            self.load(Algorithm(self._suggestion, clean.moves, clean.stages, explicit_moves=True), notify=True)
+
     def _snapshots(self):
         self._comm_snapshot = self.commutator.value or ''
         self._final_snapshot = self.final_alg.value or ''
+        self._suggestion = self._comm_snapshot
+        if self.algorithm and ':' in self._comm_snapshot and not self.pending:
+            self._suggestion = concise_notation(self._comm_snapshot)
+        self.shorter.visible = self._suggestion != self._comm_snapshot
+        self.shorter.tooltip = self._suggestion if self.shorter.visible else None
 
     def cancel_pending(self):
         self._revision += 1

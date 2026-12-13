@@ -3,7 +3,7 @@
 A compact training workspace for blindfolded 3×3 Rubik’s Cube solving.
 Build a letter scheme and pair dictionary, train memo, time solves, trace
 scrambles and study algorithms. Built with Python and Flet; runs in a browser
-or as a desktop app. Current version: **2.65.0**.
+or as a desktop app. Current version: **2.66.0**.
 
 Copy the address bar to share the screen you're on. For example, `#/timer/stats`
 opens Blind Timer statistics, and `#/methods/edges/cases/UB/UL` opens the UF → UB → UL
@@ -25,6 +25,11 @@ piece type you're editing. Use **Clear layers** to start with a single subset.
 Check the matching counts, then **Apply filters** to start practice. **Cancel** keeps
 your scramble. A piece type with no matching cases stays solved.
 
+Filtered practice deals the eligible cases in a shuffled pass for each piece
+type. It counts the cases in the verified solve, not the initial draw. A
+scramble can be shorter when the remaining cases share pieces. Each activity
+keeps its own pass in memory; changing pools or reloading starts a fresh pass.
+
 By default, filtered scrambles trace in one cycle from each active buffer. In
 **Settings → Filtered practice scrambles**, turn on **Allow cycle breaks** to
 include scrambles checked against your scheme’s break priorities. If you choose a
@@ -35,6 +40,16 @@ In **Progressive Memo → Saved attempts**, use the trash icon beside a time to 
 that attempt. It also comes out of Progressive Memo statistics.
 
 ## 3-style cases
+
+The 3D player's Previous and Next arrows animate one execution step, including
+grouped opposite turns. Repeated clicks adjust the destination. Use the move
+track to jump directly to a position. In 2D stepping is instantaneous.
+
+The library shortens setups when a compact equivalent commutator is available.
+The original BLDDB moves still drive playback. The setup filter uses the revised
+notation for the shortest listed algorithm. For your own notation, **Use shorter
+setup** appears when a verified shorter form is available. It changes the draft;
+save only if you prefer the new notation.
 
 ![Method Library with corner and edge study and trainer shortcuts](docs/method-library.png)
 
@@ -306,7 +321,11 @@ freezes its scheme and algorithm choices. Navigation, theme changes, resizing,
 and returning from the editor retain the current round; **End session** shows
 a partial summary with **Resume session** available. Results live in the current
 page session and are not added to browser backups or retained after a reload.
-Recall ratings do not modify Learning/Learned labels or any existing histories.
+The trainer remembers filters and a separate **Review missed cases** list
+for corners and edges on this device. Review uses the entire missed list,
+regardless of current filters. A remembered rating clears a miss only when
+you did not reveal the answer first. Neither preference is part of cloud
+sync or exported backups. Recall ratings do not change learning status.
 
 Setups use the bundled solver via an independent route, and are checked against
 the complete cube state. A verified generated setup remains available when a

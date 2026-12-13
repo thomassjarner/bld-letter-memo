@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.66.0
+
+- Animate single steps and reverse turns in the 3D viewer, including grouped turns and directed halves. Skip redundant end frames and unchanged geometry updates.
+- Balance verified filtered scrambles with independent randomized corner and edge passes.
+- Shorten compatible library setups, update the setup index and offer a verified shorter draft for personal notation.
+- Remember trainer filters and missed cases locally. Refresh the trainer, Progressive Memo and analysis layouts.
+
 ## 2.65.0
 
 - Redesigned Blind Timer with a centered clock, named current-scramble and last-solve analysis buttons, a copy action, session metrics and history sorting above the list.

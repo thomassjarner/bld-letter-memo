@@ -33,7 +33,7 @@ def test_library_filters_the_winner_and_clicking_it_preserves_the_saved_preferen
     r = repo.data.corner_case_library[key] = CornerCaseRecord(status='learning', favorite=True,
         preferred_algorithm=preferred, algorithms=[CaseAlgorithm('too-short', 'wrong case', 'R')])
     winner = shortest_listed(key, r)
-    assert winner.moves == 7 and winner.setup == 2 and winner.algorithm_id != preferred
+    assert winner.moves == 7 and winner.setup == 1 and winner.algorithm_id != preferred
     assert any(setup_count(a.alg) == 0 for a in algs)
     pick(view.case_sort, 'moves')
     matches = view.filtered_cases()
@@ -41,7 +41,7 @@ def test_library_filters_the_winner_and_clicking_it_preserves_the_saved_preferen
     assert counts == sorted(counts)
     pick(view.setup_filter, '0')
     assert all(c.id != key for c in view.filtered_cases())
-    pick(view.setup_filter, '2')
+    pick(view.setup_filter, '1')
     pick(view.status_filter, 'learning')
     assert [c.id for c in view.filtered_cases()] == [key]
     view.case_list.controls[0].content.on_click(None)
@@ -50,7 +50,7 @@ def test_library_filters_the_winner_and_clicking_it_preserves_the_saved_preferen
     switch(view, 'corners')
     assert view.setup_filter.value == 'all'
     switch(view, 'edges')
-    assert view.setup_filter.value == '2' and view.case_sort.value == 'moves'
+    assert view.setup_filter.value == '1' and view.case_sort.value == 'moves'
     view._clear_filters()
     assert len(view.filtered_cases()) == 440
     unknown = {c.id for c in view.filtered_cases() if shortest_listed(c.id).setup is None}

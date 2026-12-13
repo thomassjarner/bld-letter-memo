@@ -17,13 +17,14 @@ class ScrambleGenerator:
 
     def __init__(self, rng: random.Random | None = None):
         self.rng = rng or random.SystemRandom()
+        self._practice_deck = {}
 
     def generate(self, length: int = 22, add_bld_orientation: bool = True, *, category: str = "all", scheme=None,
                  learned_records=None, allow_cycle_breaks=False, case_filters=None) -> str:
         if learned_records is not None or case_filters is not None:
             from core.learned_scrambles import generate_learned
             return generate_learned(category, self.rng, scheme, learned_records or {},
-                                    allow_cycle_breaks=allow_cycle_breaks, case_filters=case_filters)
+                                    allow_cycle_breaks=allow_cycle_breaks, case_filters=case_filters, deck=self._practice_deck)
         if category != "all":
             from core.focused_scrambles import generate_focused
             return generate_focused(category, self.rng, scheme)

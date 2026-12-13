@@ -3,6 +3,7 @@ from core.messages import message, compose, join_text
 from ui.language import present, tr
 import asyncio
 import math
+from core.algorithms import inverse_moves, is_half_turn, unsigned_half
 import time
 
 import flet as ft
@@ -51,6 +52,7 @@ class AlgorithmCube(ft.Column):
         self.yaw, self.pitch = -.62, .45
         self.playing = False
         self._token = 0
+        self._step_target = None
         self._caption_key = None
         self._moving, self._fraction = None, 0
         self._drag_revision = 0
@@ -76,19 +78,21 @@ class AlgorithmCube(ft.Column):
         self.canvas._cube_fixed_paints = True
         self._painter = CubePainter(self.canvas)
         self.drag_area = ft.Container(width=460, height=300, bgcolor=ft.Colors.TRANSPARENT)
-        def camera_event(callback):
+        def local_event(callback):
             def handle(event):
-                # This gesture already coalesces its own canvas-only frames.
+                # Camera and stepping handlers publish their own frames.
                 # The default Flet after-event update would walk the page too.
                 ft.context.disable_auto_update()
                 callback(event)
             return handle
         self.canvas.content = ft.GestureDetector(content=present(self.drag_area), mouse_cursor=ft.MouseCursor.GRAB,
-            on_pan_start=camera_event(self._drag_start), on_pan_update=camera_event(self._drag),
-            on_pan_end=camera_event(self._drag_end), on_pan_cancel=camera_event(self._drag_end), drag_interval=16)
+            on_pan_start=local_event(self._drag_start), on_pan_update=local_event(self._drag),
+            on_pan_end=local_event(self._drag_end), on_pan_cancel=local_event(self._drag_end), drag_interval=16)
         def icon_button(icon, tooltip, callback):
+            if icon != ft.Icons.PLAY_ARROW:
+                icon = ft.Icon(icon, size=20, semantics_label=present(tooltip))
             return ft.IconButton(icon, tooltip=present(tooltip), on_click=callback,
-                                 icon_size=18, width=32, height=32, padding=4)
+                                 icon_size=20, width=36, height=36, padding=4)
         self.play_button = icon_button(ft.Icons.PLAY_ARROW, message('Play / pause'), self._toggle)
         self.play_button.style = ft.ButtonStyle(
             color={ft.ControlState.DEFAULT: ft.Colors.ON_PRIMARY_CONTAINER,
@@ -101,7 +105,7 @@ class AlgorithmCube(ft.Column):
             height=32, on_click=self._reset_camera)
         self.display_switches.spacing = 6
         self.display_switches.controls.append(self.reset_view)
-        self.counter = ft.Text('0 / 0', size=12, color=ft.Colors.ON_SURFACE_VARIANT, tooltip=tr('Moves completed'))
+        self.counter = ft.Text('0 / 0', size=13, color=ft.Colors.ON_SURFACE_VARIANT, tooltip=tr('Moves completed'))
         self.speed = ft.Dropdown(value='.6', width=106, height=48, dense=True, text_size=12,
             content_padding=ft.Padding.symmetric(horizontal=8, vertical=3),
             tooltip=tr('Playback speed'),
@@ -113,6 +117,9 @@ class AlgorithmCube(ft.Column):
             options=[ft.DropdownOption('full', tr('Full alg')), ft.DropdownOption('components', tr('Components'))],
             tooltip=tr('Pause after setup, the whole commutator, and undo setup. Switching mode restarts the current alg.'),
             on_select=self._change_playback_mode)
+        for field in (self.speed, self.playback_mode, self.mode_picker):
+            field.border_radius = 10
+            field.border_color = ft.Colors.OUTLINE_VARIANT
         self.move_text = ft.Text('', size=14, font_family='monospace', color=ft.Colors.ON_SURFACE)
         self.notation_text = ft.Text('', size=13, font_family='monospace', selectable=True,
                                     color=ft.Colors.ON_SURFACE, visible=False)
@@ -133,9 +140,9 @@ class AlgorithmCube(ft.Column):
                           color=ft.Colors.ON_SURFACE_VARIANT, expand=True)], spacing=8),
                       ft.Row([self.structure_switch], tight=True), self.stage_text, self.stage_buttons])
         timeline = ft.Row([icon_button(ft.Icons.FIRST_PAGE, message('First move'), lambda e: self.seek(0)),
-                    icon_button(ft.Icons.CHEVRON_LEFT, message('Previous move'), lambda e: self._step(-1)),
+                    icon_button(ft.Icons.CHEVRON_LEFT, message('Previous move'), local_event(lambda e: self._step(-1))),
                     self.play_button,
-                    icon_button(ft.Icons.CHEVRON_RIGHT, message('Next move'), lambda e: self._step(1)),
+                    icon_button(ft.Icons.CHEVRON_RIGHT, message('Next move'), local_event(lambda e: self._step(1))),
                     icon_button(ft.Icons.LAST_PAGE, message('Last move'), lambda e: self.seek(len(self.states) - 1))],
                     spacing=2, tight=True)
         self.transport = ft.Row([timeline, self.counter, self.speed, self.playback_mode], spacing=8, run_spacing=4, wrap=True)
@@ -312,6 +319,9 @@ class AlgorithmCube(ft.Column):
                     self.algorithm.stages[-1] if self.algorithm.stages else None)
 
     def _redraw(self, update=True):
+        # The move boundary paints the exact state and caption together.
+        if self.playing and self._moving and self._fraction >= 1:
+            return
         highlights = None
         if self._preserve_stages and self.algorithm.stages:
             stage = self._active_stage()
@@ -517,16 +527,62 @@ class AlgorithmCube(ft.Column):
         self._redraw()
 
     def _step(self, direction):
+        # Accumulate rapid clicks as a destination, not competing animation tasks.
+        cursor = self.index if self._step_target is None else self._step_target
         if direction > 0:
-            index = next((step.end for step in self._steps if step.end > self.index), self.index)
+            end = next((step.end for step in self._steps if step.end > cursor), cursor)
         else:
-            index = next((step.start for step in reversed(self._steps) if step.start < self.index), self.index)
-        self.seek(index)
+            end = next((step.start for step in reversed(self._steps) if step.start < cursor), cursor)
+        page = self._page()
+        if page is None or self.mode_picker.value != '3D':
+            self.seek(end)
+            return
+        if self._step_target is not None:
+            self._step_target = end
+            return
+        self.stop(update=False, keep_drag=True)
+        self._step_target = end
+        self.playing = True
+        self.play_button.icon = ft.Icons.PAUSE
+        page.run_task(self._manual_steps, self._token)
+
+    async def _manual_steps(self, token):
+        while token == self._token and self.index != self._step_target:
+            backwards = self.index > self._step_target
+            self._boundary_stage = self._boundary_component = None
+            if backwards:
+                finish = next(s.start for s in reversed(self._steps) if s.start < self.index)
+                # Rewind the very same arc, including explicitly directed half turns.
+                moves = tuple((unsigned_half(m) if m.endswith("'") else m + "'")
+                              if is_half_turn(m) else m
+                              for m in inverse_moves(self.algorithm.moves[finish:self.index]))
+                if self._preserve_stages:
+                    self._boundary_stage = next((s for s in self.algorithm.stages if s.end == self.index), None)
+            else:
+                finish = next(s.end for s in self._steps if s.end > self.index)
+                moves = self.algorithm.moves[self.index:finish]
+            # For the first click the canvas and move track are already current.
+            # Don't diff the entire scene before the first frame.
+            if (self._caption_key and self._caption_key[1] == self.index
+                    and self._caption_key[3:] == (self._boundary_stage, self._boundary_component)):
+                if self.play_button.parent is not None:
+                    self.play_button.update()
+            else:
+                self._redraw()
+            await self._animate_turn(token, moves, float(self.speed.value) * .55)
+            if token != self._token:
+                return
+            self.index = finish
+            self._moving, self._fraction = None, 0
+            self._boundary_stage = None
+        if token == self._token:
+            self.stop(keep_drag=True)
 
     def stop(self, update=True, *, keep_drag=False):
         if not keep_drag:
             self._cancel_drag()
         self._token += 1
+        self._step_target = None
         self.playing = False
         self._moving, self._fraction = None, 0
         self.play_button.icon = ft.Icons.PLAY_ARROW
@@ -574,25 +630,7 @@ class AlgorithmCube(ft.Column):
         while self.index < min(end, len(self.states) - 1) and token == self._token:
             finish = min(end, next(step.end for step in self._steps if step.start <= self.index < step.end))
             moves = self.algorithm.moves[self.index:finish]
-            self._moving = moves[0] if len(moves) == 1 else moves
-            duration = float(self.speed.value)
-            frames = max(2, math.ceil(duration * TARGET_FPS)) if self.mode_picker.value == '3D' else 1
-            started = time.perf_counter()
-            frame = 1
-            while frame <= frames:
-                # Schedule against the move's start time so drawing/transport
-                # work does not lengthen every frame and slow the whole alg.
-                await asyncio.sleep(max(0, started + duration * frame / frames - time.perf_counter()))
-                if token != self._token:
-                    return
-                progress = min(1, max(frame / frames, (time.perf_counter() - started) / duration))
-                self._fraction = progress * progress * (3 - 2 * progress)
-                self._redraw()
-                if progress >= 1:
-                    break
-                # Skip missed deadlines on busy devices instead of queueing
-                # stale frames; seeking and pausing remain cancellable.
-                frame = max(frame + 1, math.floor((time.perf_counter() - started) / duration * frames) + 1)
+            await self._animate_turn(token, moves, float(self.speed.value))
             if token != self._token:
                 return
             self.index = finish
@@ -601,6 +639,27 @@ class AlgorithmCube(ft.Column):
                 self._boundary_stage = next((s for s in self.algorithm.stages if s.end == finish), None)
             if self.component_mode and finish == end:
                 self._boundary_component = next((c for c in self._components if c[0].end == finish), None)
-            self._redraw()
+            if finish < end:
+                self._redraw()
         if token == self._token:
             self.stop(keep_drag=True)
+
+    async def _animate_turn(self, token, moves, duration):
+        self._moving = moves[0] if len(moves) == 1 else moves
+        frames = max(2, math.ceil(duration * TARGET_FPS)) if self.mode_picker.value == '3D' else 1
+        started = time.perf_counter()
+        frame = 1
+        while frame <= frames:
+            # Schedule against the move's start time so drawing/transport
+            # work does not lengthen every frame and slow the whole alg.
+            await asyncio.sleep(max(0, started + duration * frame / frames - time.perf_counter()))
+            if token != self._token:
+                return
+            progress = min(1, max(frame / frames, (time.perf_counter() - started) / duration))
+            self._fraction = progress * progress * (3 - 2 * progress)
+            self._redraw()
+            if progress >= 1:
+                break
+            # Skip missed deadlines on busy devices instead of queueing
+            # stale frames; seeking and pausing remain cancellable.
+            frame = max(frame + 1, math.floor((time.perf_counter() - started) / duration * frames) + 1)

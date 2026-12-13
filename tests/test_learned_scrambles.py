@@ -97,3 +97,26 @@ def test_secondary_cycle_is_kept_only_if_the_actual_cycle_break_pair_is_learned(
         source = gen.generate(category='edges', scheme=scheme, learned_records=records, allow_cycle_breaks=True)
         assert check(source, scheme, records, {'edges'}) == ['UL:FR', 'DB:FR']
         assert build_plan(source, scheme, records, 'edges').trace.edge_cycle_breaks
+
+
+def test_verified_cases_are_dealt_once_per_pass_even_with_overlapping_targets():
+    from core.corner_trainer import TrainerFilters
+    from core.edge_cases import SUBSETS
+    scheme = letter_scheme()
+    keys = ('UB:FR', 'UB:FL', 'UB:DR', 'UB:DL', 'DB:FR', 'UR:UL')
+    records = {key: CornerCaseRecord(status='learning') for key in keys}
+    filters = {'edges': TrainerFilters(frozenset(SUBSETS), statuses=frozenset({'learning'}))}
+    gen = ScrambleGenerator(Random(887))
+    rounds = []
+    with patch('core.learned_scrambles.solve_facelets', return_value=None):
+        for _ in range(4):
+            seen = []
+            while len(seen) < len(keys):
+                source = gen.generate(category='edges', scheme=scheme, learned_records=records,
+                    case_filters=filters, allow_cycle_breaks=True)
+                steps = build_plan(source, scheme, records, 'edges').steps
+                assert steps
+                seen.extend(p.case_id for step in steps for p in step.parts)
+            assert sorted(seen) == sorted(keys)
+            rounds.append(tuple(seen))
+    assert len(set(rounds)) > 1

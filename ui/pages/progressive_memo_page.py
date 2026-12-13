@@ -100,7 +100,8 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
         self.history = ft.ListView(spacing=4, scroll=ft.ScrollMode.ALWAYS)
         self.older_button = ft.TextButton(tr('Older attempts'), height=32, on_click=self._older_attempts)
         self.history_panel = panel(ft.Column([
-            ft.Row([ft.Text(tr('Saved attempts'), size=14, weight=ft.FontWeight.W_600, expand=True),
+            ft.Row([ft.Icon(ft.Icons.HISTORY, size=21, color=ft.Colors.PRIMARY),
+                    ft.Text(tr('Saved attempts'), size=16, weight=ft.FontWeight.W_600, expand=True),
                     self.history_meta], height=30),
             self.history, self.older_button,
         ], spacing=8), padding=14)
@@ -265,20 +266,23 @@ class ProgressiveMemoPage(ThemeAwarePage, ft.Column):
             self.stage_scroll.controls = [
                 ft.Text(tr('Memo, then recall'), size=24, weight=ft.FontWeight.W_600),
                 ft.Text(tr('Memo each pair, then type the letters from memory. Choose your memo constraints below.'), size=13),
-                *info,
+                ft.Container(ft.Column([
+                    ft.Row([ft.Text(tr('Real scramble'), size=14, weight=ft.FontWeight.W_600),
+                            self.learned_switch], wrap=True, spacing=12, run_spacing=4),
+                    ft.Text(present(self.current_scramble), size=16, font_family="monospace", selectable=True),
+                    *([ft.Text(present(self.error or message('Choose or create a letter scheme first.')),
+                               color=ft.Colors.ERROR)] if self.error or not scheme else []),
+                    ft.Row([ft.FilledButton(tr('Start'), icon=ft.Icons.PLAY_ARROW, disabled=scheme is None or not self.current_scramble, on_click=self._start),
+                            ft.TextButton(tr('New scramble'), icon=ft.Icons.REFRESH, on_click=self._new_scramble),
+                            ft.TextButton(tr('Letter Schemes'), on_click=self._open_scheme)], wrap=True, spacing=8, run_spacing=4),
+                ], spacing=10, tight=True), bgcolor=ft.Colors.SURFACE_CONTAINER_LOW, padding=14, border_radius=10),
                 panel(ft.Column([
                     ft.Text(tr('Constraints'), size=16, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
                     self.allow_memo_navigation, self.show_category_overview,
                     ft.Text(tr('Navigation off = one pass. Overview on = all letters after each category.'),
                             size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                 ], spacing=4, tight=True), padding=12),
-                ft.Row([ft.Text(tr('Real scramble'), size=13, weight=ft.FontWeight.W_600),
-                        self.learned_switch], wrap=True, alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                ft.Text(present(self.current_scramble), size=13, font_family="monospace", selectable=True),
-                ft.Text(present(self.error or (message('Choose or create a letter scheme first.') if not scheme else '')), color=ft.Colors.ERROR),
-                ft.Row([ft.FilledButton(tr('Start'), icon=ft.Icons.PLAY_ARROW, disabled=scheme is None or not self.current_scramble, on_click=self._start),
-                        ft.OutlinedButton(tr('New scramble'), on_click=self._new_scramble),
-                        ft.TextButton(tr('Letter Schemes'), on_click=self._open_scheme)], wrap=True, spacing=8),
+                *([ft.Row(info[:2], wrap=True, spacing=20), *info[2:]] if info else []),
                 ft.Text(tr('Category titles last 1 second. Timing starts at the first letters and ends when you confirm the last answer. Leaving the activity cancels an unfinished attempt.'),
                         size=12, color=ft.Colors.ON_SURFACE_VARIANT),
             ]

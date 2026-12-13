@@ -1,3 +1,10 @@
+# 2.66.0 · Practice and playback
+
+- Use the arrows beside Play to see a single turn forward or backward. A move in the written sequence still jumps directly to that point.
+- In the trainers, clear the layer grid to focus on one subset, reset filters, or review previous misses.
+- In Progressive Memo, the scramble and Start button sit together above the constraints.
+- In the editor, hover over Use shorter setup to preview a verified alternative. The button changes only the draft.
+
 # 2.65.0 · Blind Timer
 
 - Use the top Scramble Memo and 3-style analysis buttons for the current scramble. After stopping, use the buttons under the clock to review your solve.

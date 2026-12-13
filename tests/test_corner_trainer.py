@@ -222,3 +222,32 @@ def test_cancelled_setup_tasks_cannot_publish_or_advance_after_navigation(portab
     assert trainer.session.card is None and not trainer.session.results and not trainer.busy
     trainer.set_active(True)
     assert trainer.session.card and trainer.session.position==0
+
+
+def test_missed_review_carries_across_reopen_until_unassisted_success(portable_setup):
+    from test_workspace_preferences import Preferences, Host, reopen
+    from ui.state import AppState
+    from ui.components.corner_trainer import CornerTrainer, EdgeTrainer
+
+    async def run():
+        prefs, host = Preferences(), Host()
+        first = CornerTrainer(data=AppState(await reopen(host, prefs)))
+        first.subsets['U/U'].value = False
+        first._filter_changed()
+        first._start(cases=['UBL:UBR'])
+        first._grade(False)
+        await host.finish()
+        state = AppState(await reopen(host, prefs))
+        reopened = CornerTrainer(data=state)
+        assert not reopened.subsets['U/U'].value
+        assert reopened.missed == {'UBL:UBR'} and not EdgeTrainer(data=state).missed
+        reopened._start(cases=sorted(reopened.missed))
+        reopened._show()
+        reopened._grade(True)
+        assert reopened.missed == {'UBL:UBR'}
+        reopened._start(cases=sorted(reopened.missed))
+        reopened._grade(True)
+        await host.finish()
+        assert not CornerTrainer(data=AppState(await reopen(host, prefs))).missed
+        assert not state.data.corner_case_library
+    asyncio.run(run())

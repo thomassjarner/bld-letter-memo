@@ -1,6 +1,10 @@
 """Simplified Chinese interface copy. Braced fields are opaque application data."""
 
 MESSAGES = {
+    'Use shorter setup': '使用更短的调整步',
+    'Trainer changes are available in this tab only.': '训练设置的更改仅在此标签页中有效。',
+    'Review missed cases · {0}': '复习未记住的情况 · {0}',
+    'Reviews use all missed cases on this device. Recall one without revealing it to remove it.': '复习包含此设备上所有未记住的情况。不查看答案就能想起来，即可将该情况移出复习列表。',
     'Mean time': '平均用时',
     'Last solve': '上次还原',
     'Saved solve #{0}': '已保存的第 {0} 次还原',

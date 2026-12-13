@@ -194,3 +194,32 @@ def test_old_backups_default_off_and_import_updates_the_settings_switch_without_
     with patch('flet.controls.base_control.BaseControl.page', property(lambda self: fake)):
         settings._confirm_import(None)
     assert not settings.simultaneous_moves_switch.value and repo.data.to_dict() == restored.to_dict()
+
+
+def test_mounted_step_buttons_animate_coalesced_clicks_and_rewind_directed_halves():
+    cube = AlgorithmCube()
+    cube.load("U D' R2'")
+    cube.set_simultaneous_moves(True)
+    page = SimpleNamespace(run_task=Mock())
+    clock, seen = [0.0], []
+    async def sleep(dt): clock[0] += dt
+    def draw(update=True):
+        if cube._moving and .1 < cube._fraction < .9: seen.append(cube._moving)
+    def run():
+        callback, token = page.run_task.call_args.args
+        asyncio.run(callback(token))
+    with patch.object(cube, '_page', return_value=page), patch.object(cube, '_redraw', draw), \
+         patch('ui.components.algorithm_cube.time.perf_counter', side_effect=lambda: clock[0]), \
+         patch('ui.components.algorithm_cube.asyncio.sleep', side_effect=sleep):
+        cube._step(1)
+        cube._step(1)
+        page.run_task.assert_called_once()
+        run()
+        assert seen[0] == ('U', "D'") and seen[-1] == "R2'" and cube.index == 3
+        cube._step(-1)
+        run()
+        assert seen[-1] == 'R2' and cube.index == 2
+        cube._step(-1)
+        cube.seek(3)
+        run()
+        assert cube.index == 3 and not cube.playing

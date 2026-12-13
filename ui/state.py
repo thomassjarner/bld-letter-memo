@@ -20,6 +20,7 @@ class AppState:
     def __init__(self, repository: AppDataRepository):
         self.language = "en"  # Device preference; never part of the synced workspace.
         self._repo = repository
+        self.trainer_preferences = getattr(repository, 'trainer_preferences', {})
         self.data: AppData = self._repo.load()
         self._listeners: List[Callable[[], None]] = []
         self._save_status_listeners: List[Callable[[str], None]] = []
@@ -27,6 +28,11 @@ class AppState:
             repository.on_save_status(self._set_save_status)
 
     # ---- change notification -------------------------------------------------
+
+    def remember_training(self, kind, **values):
+        self.trainer_preferences.setdefault(kind, {}).update(values)
+        if hasattr(self._repo, 'save_trainer_preferences'):
+            self._repo.save_trainer_preferences()
 
     def on_change(self, callback: Callable[[], None]) -> None:
         self._listeners.append(callback)
