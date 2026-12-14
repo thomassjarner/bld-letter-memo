@@ -11,6 +11,7 @@ from typing import Callable, List, Optional
 from data.color_themes import LIGHT_THEMES
 from core.cube_definitions import CATEGORY_PIECES
 from data.models import AppData, CaseAlgorithm, CornerCaseRecord, CategoryScheme, LetterScheme, PlaygroundAlgorithm
+from data.timer_sessions import TimerSession, default_session, category, MODES
 from data.repository import AppDataRepository
 
 BUFFER_MARKER = message('BUFFER')
@@ -546,16 +547,49 @@ class AppState:
     @property
     def practice_session_names(self) -> List[str]:
         self.data.ensure_default_sessions()
-        return [message('Session 1'), message('Session 2'), message('Session 3')]
+        return list(self.data.practice_sessions)
+
+    def timer_config(self, key=None):
+        key = key or self.data.active_practice_session
+        return self.data.timer_settings.get(key) or default_session(key)
 
     @property
     def practice_session_labels(self) -> dict[str, str]:
-        # Stable storage IDs keep existing histories and backups compatible.
-        return {"Session 1": message('Session 1'), "Session 2": message('edges only'), "Session 3": message('corners only')}
+        return {key: self.timer_config(key).label for key in self.practice_session_names}
 
-    @staticmethod
-    def practice_session_category(name: str) -> str:
-        return {"Session 2": message('edges'), "Session 3": message('corners')}.get(name, "all")
+    def practice_session_category(self, name: str) -> str:
+        return category(self.timer_config(name).mode)
+
+    def configure_timer(self, label, mode, *, create=False):
+        from uuid import uuid4
+        from dataclasses import replace
+        key = None if create else self.data.active_practice_session
+        from ui.language import present
+        label = label.strip()
+        if not label or len(label) > 40:
+            raise ValueError(message('Enter a session name (1–40 characters).'))
+        if any(other != key and label.casefold() in (name.casefold(), present(name).casefold())
+               for other, name in self.practice_session_labels.items()):
+            raise ValueError(message('A session with this name already exists.'))
+        if mode not in MODES:
+            raise ValueError(message('Choose a scramble type.'))
+        if create:
+            key = str(uuid4())
+            self.data.practice_sessions[key] = []
+            config = TimerSession(label, mode)
+        else:
+            current = self.timer_config(key)
+            config = replace(current, label=current.label if current.label == label else label, mode=mode,
+                             filtered=current.filtered and mode == current.mode)
+        self.data.timer_settings[key] = config
+        self.switch_practice_session(key)
+        return key
+
+    def save_timer_filters(self, enabled, filters):
+        from dataclasses import replace
+        key = self.data.active_practice_session
+        self.data.timer_settings[key] = replace(self.timer_config(), filtered=enabled, filters=filters)
+        self._save(notify=False)
 
     def switch_practice_session(self, name: str) -> None:
         self.data.ensure_default_sessions()
@@ -569,6 +603,7 @@ class AppState:
         from time import time_ns
         from uuid import uuid4
         solve = PracticeSolve(
+            focus='edges' if self.timer_config().mode == 'edges' else 'corners',
             id=str(uuid4()), recorded_at=time_ns() // 1_000_000,
             centiseconds=max(0, int(centiseconds)),
             scramble=scramble,

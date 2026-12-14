@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.67.0
+
+- Create named Blind Timer sessions and rename them without moving their solve histories.
+- Select random state BLD, strict corners, edges, scheme-based corner parity or random moves.
+- Remember each session’s case filters in backups and cloud sync. Preserve the analysis focus of older solves.
+- Fit filter presets, layer choices, targets, favorites and counts into a more compact dialog.
+
 ## 2.66.0
 
 - Animate single steps and reverse turns in the 3D viewer, including grouped turns and directed halves. Skip redundant end frames and unchanged geometry updates.

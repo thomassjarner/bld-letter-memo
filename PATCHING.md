@@ -1,3 +1,19 @@
+# Update to 2.67.0
+
+Put the ZIP or its extracted folder on your **Desktop** alongside `letterpairscheme-helper-web`. Run:
+
+```sh
+cd ~/Desktop/letterpairscheme-helper-web &&
+release="$HOME/Desktop/bld-letter-memo-web-2.67.0" &&
+{ [ -d "$release" ] || unzip -q "$release.zip" -d "$HOME/Desktop"; } &&
+rsync -a --exclude='/.git/' --exclude='/.github/' --exclude='/cloud/' --exclude='.dev.vars*' "$release/" ./ &&
+git add -- ui core data/models.py data/timer_sessions.py data/cloud_merge.py tests README.md CHANGELOG.md UI_CHANGES.md PATCHING.md &&
+{ git diff --cached --quiet || git commit -m "Release 2.67.0: custom timer sessions and scramble modes"; } &&
+git push origin main
+```
+
+After GitHub Pages publishes, open Blind Timer and use + beside Session. No Worker deployment or data migration is needed.
+
 # Update to 2.66.0
 
 Put the ZIP or its extracted folder on your **Desktop** alongside `letterpairscheme-helper-web`. Run:

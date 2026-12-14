@@ -37,6 +37,8 @@ def test_timer_honors_session_scheme_and_a_case_being_unlearned():
     pick(timer.scheme_dropdown, b.name)
     assert check(timer.current_scramble, b, records, {'edges'}) == ['UB:UL']
     pick(timer.session_dropdown, 'Session 3')  # corners
+    assert timer.current_scramble and not timer.learned_only
+    toggle(timer.learned_switch, True)
     assert timer.current_scramble == '' and 'corner case' in timer._scramble_error
     assert timer.scramble_stack == ['']
     timer._on_key_down(SimpleNamespace(key='Space'))

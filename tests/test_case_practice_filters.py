@@ -43,6 +43,13 @@ def test_full_timer_applies_independent_drafts_without_leaving_timer_or_changing
     assert ids(timer.current_scramble, scheme, records, 'edges') == ['UB:UL']
     assert repo.data.practice_sessions == before
     pick(timer.session_dropdown, 'Session 2')
+    assert not timer.learned_only and timer.case_filters is None
+    separate = timer._open_case_filters()
+    separate._learning()
+    separate.favorites.value = True
+    separate.first.value = 'UB'
+    separate._edit()
+    separate._apply()
     assert ids(timer.current_scramble, scheme, records, 'edges') == ['UB:UL']
     assert not ids(timer.current_scramble, scheme, records, 'corners')
     records['UB:UL'].favorite = False
@@ -51,6 +58,9 @@ def test_full_timer_applies_independent_drafts_without_leaving_timer_or_changing
     assert timer._open_case_filters().apply_button.disabled
     toggle(timer.learned_switch, False)
     assert timer.current_scramble and not timer._scramble_error
+    pick(timer.session_dropdown, 'Session 1')
+    assert timer.learned_only and timer.case_filters == editor.drafts
+    assert ids(timer.current_scramble, scheme, records, 'corners') == ['UBL:UBR']
 
 
 def test_filter_shortcuts_are_scoped_and_cancel_preserves_the_timer():

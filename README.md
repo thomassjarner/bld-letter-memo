@@ -3,7 +3,7 @@
 A compact training workspace for blindfolded 3×3 Rubik’s Cube solving.
 Build a letter scheme and pair dictionary, train memo, time solves, trace
 scrambles and study algorithms. Built with Python and Flet; runs in a browser
-or as a desktop app. Current version: **2.66.0**.
+or as a desktop app. Current version: **2.67.0**.
 
 Copy the address bar to share the screen you're on. For example, `#/timer/stats`
 opens Blind Timer statistics, and `#/methods/edges/cases/UB/UL` opens the UF → UB → UL
@@ -20,7 +20,7 @@ the option off returns to regular scrambles.
 
 In **Blind Timer**, click **Filters** beside **Learned cases only** to fine-tune your pool. Choose New, Learning, Learned, favorites,
 target layers or the first and second targets. A full session has separate pools
-for corners and edges. **Learned only** and **Select all cases** reset just the
+for corners and edges. **Learned only**, **Learning only** and **All cases** reset just the
 piece type you're editing. Use **Clear layers** to start with a single subset.
 Check the matching counts, then **Apply filters** to start practice. **Cancel** keeps
 your scramble. A piece type with no matching cases stays solved.
@@ -412,6 +412,30 @@ Use **Pause between algs** to stop at each pair. **Components** pauses after set
 When analyzing edges, choose **Hide corner colors**, **Show solved corners** or **Show scrambled corners**. Corner analysis offers the corresponding edge options. Changing the display keeps your place in the algorithm. On odd scrambles, the solved-corner display retains the necessary corner swap, and the solved-edge display retains its UF/helper swap. Neither changes your memo or the algorithms for the scramble.
 
 Compatible adjacent face and slice turns play together as one wide move: for example, `M' L'` becomes `Lw'`. In **Final alg**, add or remove a prime on any individual half turn (such as `R2'`, `M2'` or `Rw2'`) to choose its visual direction. The change is remembered for that variant and included in backups and cloud sync. The original commutator, BLDDB sources, preferred choice and move count stay intact.
+
+## Timer sessions
+
+Use **+** beside the Session dropdown to create a named session, or the pencil
+to rename the current one and change its scramble type. New sessions start with
+an empty history. Changing a name keeps the current scramble. Changing the type
+starts a fresh scramble and keeps past results in the same statistics.
+
+- **Random state BLD** samples legal full-cube states with matching permutation
+  parity and balanced twists and flips. The bundled solver generates the moves,
+  followed by a random choice of 24 centre orientations. Native Python needs Node
+  for this mode; the web build uses its bundled JavaScript solver.
+- **Corners only** always leaves the edges solved.
+- **Edges only** always leaves the corners solved.
+- **Corners with parity** follows your scheme. With 3-style on, half the scrambles
+  on average swap the buffer and helper edges. This preserves the original
+  corners session's behavior.
+- **Random moves** uses the previous 22-turn generator with a blind orientation.
+
+Each session remembers its filters. When the switch is on, the timer builds
+practice scrambles from the selected 3-style cases instead of sampling a random
+state, and shows the matching pool size. Turn the switch off for regular
+scrambles. Changing type turns filters off but retains your choices. Session names,
+modes, filter choices and histories are included in backup and cloud sync.
 
 ## Timer analysis and history
 

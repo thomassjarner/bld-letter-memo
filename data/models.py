@@ -2,6 +2,7 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
+from data.timer_sessions import TimerSession
 from data.color_themes import DEFAULT_LIGHT_THEME, normalize_light_theme
 
 CURRENT_VERSION = 18
@@ -115,10 +116,12 @@ class PracticeSolve:
     plus2: bool = False
     id: str = ""
     recorded_at: int = 0  # UTC epoch milliseconds; unknown for legacy solves.
+    focus: str = ""  # Analysis tab at solve time, independent of later mode changes.
 
     def to_dict(self) -> dict:
         return {
             **({"id": self.id} if self.id else {}),
+            **({"focus": self.focus} if self.focus else {}),
             **({"recorded_at": self.recorded_at} if self.recorded_at else {}),
             "centiseconds": int(self.centiseconds),
             "scramble": self.scramble,
@@ -134,6 +137,7 @@ class PracticeSolve:
             dnf=bool(d.get("dnf", False)),
             plus2=bool(d.get("plus2", False)),
             id=d.get("id") if isinstance(d.get("id"), str) else "",
+            focus=d.get("focus") if d.get("focus") in ("corners", "edges") else "",
             recorded_at=d.get("recorded_at") if type(d.get("recorded_at")) is int and d["recorded_at"] > 0 else 0,
         )
 
@@ -318,6 +322,7 @@ class AppData:
     practice_sessions: Dict[str, List[PracticeSolve]] = field(
         default_factory=lambda: {"Session 1": [], "Session 2": [], "Session 3": []}
     )
+    timer_settings: Dict[str, TimerSession] = field(default_factory=dict)
     active_practice_session: str = "Session 1"
     progressive_memo_history: List[ProgressiveMemoAttempt] = field(default_factory=list)
     # Keep the v18 wire key. UFR keys (UBL:UBR) and UF keys (UB:UL) are disjoint.
@@ -367,6 +372,8 @@ class AppData:
                 name: [solve.to_dict() for solve in solves]
                 for name, solves in self.practice_sessions.items()
             },
+            **({"timer_settings": {key: config.to_dict() for key, config in self.timer_settings.items()}}
+               if self.timer_settings else {}),
             "active_practice_session": self.active_practice_session,
             "progressive_memo_history": [attempt.to_dict() for attempt in self.progressive_memo_history],
             "corner_case_library": {key: record.to_dict() for key, record in self.corner_case_library.items()},
@@ -466,6 +473,8 @@ class AppData:
             rating_color_hexes=raw_hexes,
             rating_color_grades=raw_grades,
             practice_sessions=sessions,
+            timer_settings={key: TimerSession.from_dict(key, row) for key, row in d["timer_settings"].items()
+                            if key in sessions} if isinstance(d.get("timer_settings"), dict) else {},
             active_practice_session=str(d.get("active_practice_session", "Session 1")),
             progressive_memo_history=[ProgressiveMemoAttempt.from_dict(item)
                                       for item in d.get("progressive_memo_history", []) if isinstance(item, dict)]

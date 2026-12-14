@@ -50,7 +50,7 @@ def validate(value):
     # Never silently 'upgrade' an unknown remote format by dropping fields
     # via the intentionally forgiving local backup importer.
     if (not isinstance(value, dict) or value.get("version") != CURRENT_VERSION or
-            set(value) - {'practice_allow_cycle_breaks'} != set(AppData().to_dict()) or
+            set(value) - {'practice_allow_cycle_breaks', 'timer_settings'} != set(AppData().to_dict()) or
             ('practice_allow_cycle_breaks' in value and value['practice_allow_cycle_breaks'] is not True)):
         raise ValueError(message('This cloud workspace needs a different app version. Nothing was replaced.'))
     if AppData.from_dict(value).to_dict() != value:
@@ -77,7 +77,7 @@ class Difference:
     @property
     def label(self):
         group = {"global_words":message('Letter pair'),"pair_aliases":message('Pair alias'),"pair_ratings":message('Pair rating'),
-                 "practice_sessions":message('Timer'),"schemes":message('Letter scheme'),"playground_algorithms":message('Playground'),
+                 "timer_settings":message('Timer'),"practice_sessions":message('Timer'),"schemes":message('Letter scheme'),"playground_algorithms":message('Playground'),
                  "corner_case_library":message('Corner case'),"progressive_memo_history":message('Progressive Memo')}
         root, *rest = self.path
         head = group.get(root, message(root.replace("_", " ").capitalize()))
@@ -167,7 +167,7 @@ def merge(base, device, cloud, choices=None):
                 result.sort(key=lambda x:(x.get("created_at",""),x["id"]))
             return result
         timer_row = len(path)==3 and path[0]=="practice_sessions"
-        atomic = timer_row or path==("rating_palette",) or (len(path)==2 and path[0]=="global_words")
+        atomic = timer_row or (len(path)==3 and path[0]=="timer_settings" and path[2]=="filters") or path==("rating_palette",) or (len(path)==2 and path[0]=="global_words")
         if not atomic and isinstance(l,dict) and isinstance(r,dict) and (isinstance(b,dict) or b is MISSING):
             original = {} if b is MISSING else b
             res = {}

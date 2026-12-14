@@ -44,22 +44,26 @@ def parity_edges(scheme):
 
 def sample_state(category, rng, scheme=None):
     """Sample a legal restricted state and return (facelets, odd corners)."""
-    if category not in PURE_CYCLES:
+    if category not in (*PURE_CYCLES, 'blind', 'corners_only'):
         raise ValueError('Unknown focused scramble category')
     three_style = category == 'corners' and scheme is not None and scheme.three_style_enabled
     pair = parity_edges(scheme) if three_style else None
-    odd = bool(rng.randrange(2)) if three_style else False
+    full = category == 'blind'
+    odd = bool(rng.randrange(2)) if three_style or full else False
     cp, ep = list(range(8)), list(range(12))
     co, eo = [0] * 8, [0] * 12
-    permutation = ep if category == 'edges' else cp
-    rng.shuffle(permutation)
-    if permutation_parity(permutation) != int(odd):
-        permutation[0], permutation[1] = permutation[1], permutation[0]
-    orientations, base = (eo, 2) if category == 'edges' else (co, 3)
-    for i in range(len(orientations) - 1):
-        orientations[i] = rng.randrange(base)
-    orientations[-1] = -sum(orientations[:-1]) % base
-    if odd:
+    # Uniform permutations conditioned on shared parity. The final twist/flip
+    # is determined by the other orientations for each independent piece set.
+    for kind, permutation, orientations, base in (('edges', ep, eo, 2), ('corners', cp, co, 3)):
+        if not full and kind != category.removesuffix('_only'):
+            continue
+        rng.shuffle(permutation)
+        if permutation_parity(permutation) != int(odd):
+            permutation[0], permutation[1] = permutation[1], permutation[0]
+        for i in range(len(orientations) - 1):
+            orientations[i] = rng.randrange(base)
+        orientations[-1] = -sum(orientations[:-1]) % base
+    if odd and three_style:
         a, b = (EDGE_NAMES.index(piece) for piece in pair)
         ep[a], ep[b] = ep[b], ep[a]
     facelets = list(SOLVED)
@@ -177,6 +181,11 @@ def in_scramble_frame(algorithm, scheme=None):
     return ' '.join(mapping[move[0]] + move[1:] for move in algorithm.split())
 
 
+# Six choices of top centre, then four choices of front.
+BLIND_ENDINGS = tuple(' '.join(t for t in (up, front) if t)
+    for up in ('', 'Rw', "Rw'", 'Rw2', 'Fw', "Fw'") for front in ('', 'Uw', "Uw'", 'Uw2'))
+
+
 def generate_focused(category, rng, scheme=None):
     for _ in range(5):
         facelets, odd = sample_state(category, rng, scheme)
@@ -191,8 +200,13 @@ def generate_focused(category, rng, scheme=None):
         if solution and all(move in MOVES for move in solution.split()):
             scramble = inverse(solution)
             if state_facelets(simulate(scramble)) == facelets:
+                if category == 'blind':
+                    return (scramble + ' ' + rng.choice(BLIND_ENDINGS)).strip()
                 return in_scramble_frame(scramble, scheme)
-        scramble = constructed_scramble(category, rng, odd, scheme)
+        if category == 'blind':
+            from core.messages import message
+            raise ValueError(message('Random state unavailable. Choose Random moves or try again.'))
+        scramble = constructed_scramble(category.removesuffix('_only'), rng, odd, scheme)
         if scramble and state_facelets(simulate(scramble)) != SOLVED:
             return in_scramble_frame(scramble, scheme)
     raise ValueError('Could not generate a focused scramble. Try again.')

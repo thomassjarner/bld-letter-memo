@@ -20,17 +20,18 @@ class TimerCaseFilters:
         self.kind = self.kinds[0]
         self.drafts = dict(filters or defaults())
         self.page = None
-        self.fields = ft.Column(spacing=8, tight=True)
+        self.fields = ft.Column(spacing=6, tight=True)
         self.summary = ft.Text(size=14, weight=ft.FontWeight.W_600)
         self.picker = ft.SegmentedButton(segments=[
             ft.Segment(value=k, label=ft.Text(tr('Corners') if k == 'corners' else tr('Edges'))) for k in self.kinds
         ], selected=[self.kind], show_selected_icon=False, on_change=self._switch) if len(self.kinds)>1 else None
         w, h = viewport
         self.apply_button = ft.FilledButton(tr('Apply filters'), on_click=self._apply)
-        self.content_width = min(446, max(160, w - 46))
+        self.content_width = min(460, max(160, w - 64))
         scroll = ft.Column([self.fields], scroll=ft.ScrollMode.AUTO, expand=True)
         # Keep the piece selector and live result outside the scrolling fields.
-        header = [self.picker] if self.picker else []
+        header = [self.picker] if self.picker else [ft.Text(tr('Edges') if category == 'edges' else tr('Corners'),
+                                                            size=14, weight=ft.FontWeight.W_600)]
         count = ft.Container(self.summary, bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
             padding=10, border_radius=10, alignment=ft.Alignment.CENTER)
         self.dialog = ft.AlertDialog(modal=True, bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
@@ -41,7 +42,7 @@ class TimerCaseFilters:
             actions_padding=ft.Padding.only(left=14, right=18, bottom=14),
             content=ft.Container(ft.Column([*header, scroll, count], spacing=10,
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER),
-                width=self.content_width, height=min(452 if self.picker else 408, max(140, h-144))),
+                width=self.content_width, height=min((450 if self.picker else 434) + (44 if self.content_width < 246 else 0), max(140, h-144))),
             actions=[ft.TextButton(tr('Cancel'), on_click=self._cancel), self.apply_button])
         self._build()
 
@@ -67,8 +68,8 @@ class TimerCaseFilters:
             return ft.Dropdown(label=present(name), tooltip=present(name), value=current, dense=True,
                 options=[ft.DropdownOption('all', tr('Any target'))] + [target_option(s) for s in family.TARGETS],
                 on_select=self._edit, border_color=ft.Colors.OUTLINE_VARIANT, border_radius=10,
-                text_size=14, content_padding=ft.Padding.symmetric(horizontal=9, vertical=8),
-                expand=self.content_width >= 280)
+                text_size=13, content_padding=ft.Padding.symmetric(horizontal=7, vertical=8),
+                expand=self.content_width >= 246)
         def checkbox(label, checked):
             return ft.Checkbox(label=label, value=checked, visual_density=ft.VisualDensity.COMPACT,
                 label_style=ft.TextStyle(size=13), on_change=self._edit)
@@ -84,15 +85,16 @@ class TimerCaseFilters:
         self.second = target(message('Second target'), saved.second)
         self.favorites = checkbox(tr('Favorites only'), saved.favorites)
         def action(label, callback):
-            return ft.TextButton(label, height=34, on_click=callback,
+            return ft.TextButton(label, height=32, on_click=callback,
                 style=ft.ButtonStyle(bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-                    padding=ft.Padding.symmetric(horizontal=10),
-                    shape=ft.RoundedRectangleBorder(radius=9), text_style=ft.TextStyle(size=13)))
+                    padding=ft.Padding.symmetric(horizontal=6),
+                    shape=ft.RoundedRectangleBorder(radius=9), text_style=ft.TextStyle(size=12)))
         self.layer_toggle = action('', self._toggle_layers)
-        targets = ft.Row if self.content_width >= 280 else ft.Column
-        status_width = max(92, cell_width)
+        targets = ft.Row if self.content_width >= 246 else ft.Column
+        status_width = max(86, cell_width)
         self.fields.controls = [
-            ft.Row([action(tr('Learned only'), self._learned), action(tr('Select all cases'), self._all)],
+            ft.Row([action(tr('Learned only'), self._learned), action(tr('Learning only'), self._learning),
+                    action(tr('All cases'), self._all)],
                    wrap=True, spacing=6, run_spacing=4),
             ft.Text(tr('Learning status'), size=14, weight=ft.FontWeight.W_600),
             ft.Row([cell(c, status_width) for c in self.statuses.values()], wrap=True, spacing=4, run_spacing=0),
@@ -138,6 +140,12 @@ class TimerCaseFilters:
 
     def _learned(self, e=None):
         self.drafts[self.kind] = defaults()[self.kind]
+        self._build()
+        self._refresh()
+
+    def _learning(self, e=None):
+        self.drafts[self.kind] = TrainerFilters(frozenset(three_style.family(self.kind).SUBSETS),
+                                              statuses=frozenset({'learning'}))
         self._build()
         self._refresh()
 

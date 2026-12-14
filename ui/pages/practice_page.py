@@ -14,6 +14,8 @@ from ui.routes import report_navigation
 from ui.components.scheme_picker import scheme_picker, sync_picker
 from ui.components.learned_scramble_switch import learned_scramble_switch
 from ui.components.timer_case_filters import TimerCaseFilters
+from ui.components.timer_session_editor import TimerSessionEditor, mode_options
+from data.timer_sessions import category as mode_category, default_session
 from ui.pages.statistics_page import StatisticsPage
 
 from core.scramble_generator import ScrambleGenerator
@@ -67,14 +69,16 @@ class PracticePage(ThemeAwarePage, ft.Column):
         # independent scroll area instead of making the whole page taller.
         self.scroll = ft.ScrollMode.AUTO
         self.generator = ScrambleGenerator()
-        self.learned_only = False
-        self.case_filters = self._filter_editor = None
+        self._filter_editor = None
+        self.mode_label = ft.Text(size=14, weight=ft.FontWeight.W_600, max_lines=1,
+                                  overflow=ft.TextOverflow.ELLIPSIS)
         self.learned_switch = learned_scramble_switch(self._change_learned)
         self.filter_button = ft.TextButton(tr('Filters'), icon=ft.Icons.TUNE,
             tooltip=tr('Scramble case filters'), height=36, on_click=self._open_case_filters,
             style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=10), icon_size=17,
                 bgcolor=ft.Colors.PRIMARY_CONTAINER, color=ft.Colors.ON_PRIMARY_CONTAINER,
                 shape=ft.RoundedRectangleBorder(radius=9)))
+        self._load_filters()
         self._filter_controls = ft.Row([self.learned_switch, self.filter_button], tight=True, spacing=12)
 
         self.mode = "menu"
@@ -84,11 +88,9 @@ class PracticePage(ThemeAwarePage, ft.Column):
 
         self._scramble_context_key = None
         self._scramble_error = ""
-        try:
-            self.current_scramble = self._generate_scramble()
-        except ValueError as ex:
-            self.current_scramble = ""
-            self._scramble_error = error_message(ex)
+        # The timer page is constructed even on Home. Initialize the solver
+        # only when navigation first refreshes this activity.
+        self.current_scramble = ""
         self.scramble_stack = [self.current_scramble]
         self.scramble_index = 0
 
@@ -128,14 +130,21 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self._timing_scheme = self.state.data.active_scheme
         self.session_dropdown = ft.Dropdown(
             label=tr('Session'),
-            width=150, height=48, dense=True, text_size=13,
+            width=150, height=48, dense=True, text_size=13, menu_width=230,
             content_padding=ft.Padding.symmetric(horizontal=10, vertical=6),
             value=self.state.data.active_practice_session,
-            options=[ft.DropdownOption(name, present(self.state.practice_session_labels[name]))
-                     for name in self.state.practice_session_names],
+            options=[],
             on_select=self._switch_session,
-            tooltip=tr('Session 1: full cube. Edges only: corners solved. Corners only: edges solved; with 3-style, 50% of cases swap your buffer and helper edges for parity.'),
-        color=ft.Colors.ON_SURFACE, label_style=ft.TextStyle(size=11, color=ft.Colors.ON_SURFACE_VARIANT), hint_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT))
+            color=ft.Colors.ON_SURFACE, label_style=ft.TextStyle(size=11, color=ft.Colors.ON_SURFACE_VARIANT))
+        self._session_choices = None
+        self._sync_sessions()
+        self.edit_session = ft.IconButton(ft.Icon(ft.Icons.EDIT_OUTLINED, size=18, semantics_label=tr('Edit session')), tooltip=tr('Edit session'),
+            on_click=lambda _: self._open_session_editor(False), width=34, height=36, icon_size=18, padding=4)
+        self.add_session = ft.IconButton(ft.Icon(ft.Icons.ADD_ROUNDED, size=22, semantics_label=tr('New timer session')), tooltip=tr('New timer session'),
+            on_click=lambda _: self._open_session_editor(True), width=34, height=36, icon_size=22, padding=4,
+            bgcolor=ft.Colors.PRIMARY_CONTAINER, icon_color=ft.Colors.ON_PRIMARY_CONTAINER)
+        self.session_actions = ft.Row([self.session_dropdown, self.edit_session, self.add_session],
+                                      tight=True, spacing=3)
 
         self.previous_scramble_button = ft.IconButton(
             ft.Icons.CHEVRON_LEFT, tooltip=tr('Previous scramble'),
@@ -242,8 +251,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self.copy_scramble = ft.IconButton(ft.Icons.CONTENT_COPY_ROUNDED, icon_size=17,
             tooltip=tr('Copy scramble'), width=34, height=34, padding=5,
             on_click=lambda _: self._copy_text(self.current_scramble, message('Scramble copied')))
-        scramble_title = ft.Text(tr('Scramble'), size=16, weight=ft.FontWeight.W_600)
-        self._scramble_nav = ft.Row([scramble_title, self.previous_scramble_button,
+        self._scramble_nav = ft.Row([self.mode_label, self.previous_scramble_button,
             self.new_scramble_button, self.copy_scramble], tight=True, spacing=3)
         self._scramble_actions = ft.Row([self.scramble_memo_button, self.corner_walkthrough_button],
             spacing=6, tight=True, alignment=ft.MainAxisAlignment.CENTER)
@@ -310,8 +318,8 @@ class PracticePage(ThemeAwarePage, ft.Column):
             field.border_radius = 10
             field.filled = True
             field.fill_color = ft.Colors.SURFACE_CONTAINER_LOWEST
-        self.activity_header = ActivityHeader(message('Blind Timer'), self._back_to_practice, self.session_dropdown,
-                                              message('Timer'), self._select_activity_tab, scheme=self.scheme_dropdown)
+        self.activity_header = ActivityHeader(message('Blind Timer'), self._back_to_practice, self.session_actions,
+                                              message('Timer'), self._select_activity_tab, scheme=self.scheme_dropdown, stack_actions=True)
         self._timer_body = ft.Column([
             self._scramble_panel,
             self._main_region,
@@ -369,7 +377,10 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self.scramble_text.size = 16 if phone else 18 if width < 1200 else 20
         self.scramble_text.weight = ft.FontWeight.W_500
         self.scramble_text.text_align = ft.TextAlign.CENTER if phone else ft.TextAlign.LEFT
-        self.session_dropdown.width = min(165, max(98, width - 190))
+        self.session_dropdown.width = (max(92, int(width * .66) - 94) if width < 465 else
+                                       min(212, max(148, width - 307)) if width < 900 else min(208, width - 752))
+        self.session_dropdown.text_size = 12 if width < 400 else 13
+        self.scheme_dropdown.menu_width = 220
         self._timer_body.width = width
         for button in (self.scramble_memo_button, self.corner_walkthrough_button, self.memo_button,
                        self.corner_analysis_button, self.success_button, self.plus2_button, self.dnf_button):
@@ -380,7 +391,9 @@ class PracticePage(ThemeAwarePage, ft.Column):
                 shape=ft.RoundedRectangleBorder(radius=9),
                 text_style=ft.TextStyle(size=12 if phone else 13, weight=ft.FontWeight.W_600))
         self._scramble_actions.tight = not phone
-        self._scramble_nav.controls[0].visible = width >= 320
+        self.mode_label.width = max(50, width - 222) if phone else None
+        self.mode_label.size = 12 if phone else 14
+        self.mode_label.max_lines = 2 if phone else 1
         self._scramble_panel.height = scramble_height = 191 if phone else 132 if width < 1060 else 114
         self._stats_panel.visible = wide
         self._stats_button.visible = not wide
@@ -535,7 +548,9 @@ class PracticePage(ThemeAwarePage, ft.Column):
             if update:
                 self._safe_update()
             return
-        self.session_dropdown.value = self.state.data.active_practice_session
+        self._sync_sessions()
+        if not (self.running or self.holding_space):
+            self._load_filters()
         self._sync_scheme_picker()
         if not self.running and not self.holding_space:
             self._sync_scramble_context()
@@ -558,6 +573,48 @@ class PracticePage(ThemeAwarePage, ft.Column):
             self._focus_keyboard_listener()
         self._safe_update()
 
+    def _sync_sessions(self):
+        choices = tuple((key, present(label)) for key, label in self.state.practice_session_labels.items())
+        if self._session_choices != choices:
+            self._session_choices = choices
+            self.session_dropdown.menu_height = min(336, 16 + 40 * len(choices))
+            self.session_dropdown.options = [ft.DropdownOption(k, label) for k,label in choices]
+        self.session_dropdown.value = self.state.data.active_practice_session
+        self.session_dropdown.tooltip = present(self.state.timer_config().label)
+
+    def _load_filters(self, key=None):
+        config = self.state.timer_config(key)
+        self.case_filters = config.filters
+        self.learned_only = self.learned_switch.value = config.filtered
+        self.learned_switch.label = tr('Filtered cases') if config.filters is not None else tr('Learned cases only')
+        self.learned_switch.tooltip = (tr('Use the case filters selected for this timer.') if config.filters is not None else
+                                       tr('Use only 3-style cases marked Learned in Method Library.'))
+        title = mode_options()[config.mode][0]
+        if config.filtered:
+            from core.learned_scrambles import eligible_keys
+            kind = mode_category(config.mode)
+            count = len(eligible_keys(self.state.data.corner_case_library, kind, config.filters))
+            if kind == 'all':
+                title = tr('1 case') if count == 1 else tr('{0} cases', count)
+            else:
+                title = tr('{0} · {1}', tr('Edges') if kind == 'edges' else tr('Corners'), count)
+        self.mode_label.value = title
+
+    def _open_session_editor(self, create):
+        if self.running or self.holding_space or self.activity_tab != 'train': return
+        return self._show_editor(TimerSessionEditor(self.state, create, self._viewport, self._save_session))
+
+    def _save_session(self, label, mode, *, create):
+        if self.running or self.holding_space or self.activity_tab != 'train': return
+        old_mode = self.state.timer_config().mode
+        self.state.configure_timer(label, mode, create=create)
+        self._sync_sessions()
+        self._load_filters()
+        if create or old_mode != mode:
+            self._sync_scramble_context()
+            self._refresh_stats_and_history(update=False)
+        self._safe_update()
+
     def _switch_session(self, e):
         if self.running or self.holding_space:
             # Do not move a running solve between sessions.
@@ -565,10 +622,15 @@ class PracticePage(ThemeAwarePage, ft.Column):
             self._safe_update()
             return
         name = e.control.value
+        if name not in self.state.data.practice_sessions:
+            self._sync_sessions()
+            return
+        self._load_filters(name)
         try:
             scramble = self._generate_scramble(name)
         except ValueError as ex:
             if not self.learned_only:
+                self._load_filters()
                 e.control.value = self.state.data.active_practice_session
                 self.status_text.value = present(error_message(ex))
                 self._safe_update()
@@ -577,6 +639,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
             self._scramble_error = error_message(ex)
             scramble = ""
         self.state.switch_practice_session(name)
+        self._sync_sessions()
         self.last_solve_index = None
         self._replace_scrambles(scramble)
         self.timer_text.value = "0.00"
@@ -596,15 +659,16 @@ class PracticePage(ThemeAwarePage, ft.Column):
         scheme = self.state.active_scheme
         if self.learned_only:
             from core.learned_scrambles import training_context
-            return (session, 'filtered', training_context(scheme, self.state.data.corner_case_library, category,
+            return (session, 'filtered', category, training_context(scheme, self.state.data.corner_case_library, category,
                     allow_cycle_breaks=self.state.data.practice_allow_cycle_breaks, case_filters=self.case_filters))
+        mode = self.state.timer_config(session).mode
         if category == "all":
-            return (session,)
+            return (session, mode)
         frame = ((scheme.memo_up, scheme.memo_front) if scheme and not scheme.scramble_from_own_orientation
                  else ('W', 'G'))
         parity = ((scheme.edges.buffer_sticker or scheme.edges.buffer_piece, scheme.edge_parity_partner or 'UR')
-                  if category == 'corners' and scheme and scheme.three_style_enabled else None)
-        return (session, frame, parity)
+                  if mode == 'corners' and scheme and scheme.three_style_enabled else None)
+        return (session, mode, frame, parity)
 
     def _generate_scramble(self, session=None):
         session = session or self.state.data.active_practice_session
@@ -614,8 +678,9 @@ class PracticePage(ThemeAwarePage, ft.Column):
                 learned_records=self.state.data.corner_case_library, case_filters=self.case_filters,
                 allow_cycle_breaks=self.state.data.practice_allow_cycle_breaks)
         else:
-            scramble = (self.generator.generate() if category == "all" else
-                        self.generator.generate(category=category, scheme=self.state.active_scheme))
+            mode = self.state.timer_config(session).mode
+            scramble = (self.generator.generate() if mode == 'moves' else
+                        self.generator.generate(category=mode, scheme=self.state.active_scheme))
         self._scramble_context_key = self._scramble_context(session)
         self._scramble_error = ""
         return scramble
@@ -654,7 +719,8 @@ class PracticePage(ThemeAwarePage, ft.Column):
         if self.running or self.holding_space:
             self.learned_switch.value = self.learned_only
         else:
-            self.learned_only = bool(e.control.value)
+            self.state.save_timer_filters(bool(e.control.value), self.case_filters)
+            self._load_filters()
             self._sync_scramble_context()
             self._focus_keyboard_listener()
         self._safe_update()
@@ -663,6 +729,9 @@ class PracticePage(ThemeAwarePage, ft.Column):
         if self.running or self.holding_space or self.activity_tab != 'train': return
         editor = TimerCaseFilters(self.state, self.state.practice_session_category(self.state.data.active_practice_session),
                                   self.case_filters, self._viewport, self._apply_case_filters)
+        return self._show_editor(editor)
+
+    def _show_editor(self, editor):
         self._filter_editor = editor
         def dismissed(e):
             if self._filter_editor is editor:
@@ -674,11 +743,8 @@ class PracticePage(ThemeAwarePage, ft.Column):
 
     def _apply_case_filters(self, filters):
         if self.running or self.holding_space: return
-        self.case_filters = filters
-        self.learned_only = self.learned_switch.value = True
-        self.learned_switch.label = tr('Filtered cases') if filters is not None else tr('Learned cases only')
-        self.learned_switch.tooltip = (tr('Use the case filters selected for this timer.') if filters is not None else
-                                      tr('Use only 3-style cases marked Learned in Method Library.'))
+        self.state.save_timer_filters(True, filters)
+        self._load_filters()
         self._sync_scramble_context()
         self._safe_update()
 
@@ -858,6 +924,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self.learned_switch.disabled = self.running or self.holding_space
         self.filter_button.disabled = self.learned_switch.disabled
         self.session_dropdown.disabled = self.running or self.holding_space
+        self.edit_session.disabled = self.add_session.disabled = self.session_dropdown.disabled
         if hasattr(self, "copy_scramble"): self.copy_scramble.disabled = self.session_dropdown.disabled or not self.current_scramble
         if hasattr(self, "_reset_button"): self._reset_button.disabled = self.session_dropdown.disabled
         if hasattr(self, "activity_header"):
@@ -1014,12 +1081,16 @@ class PracticePage(ThemeAwarePage, ft.Column):
         solves = self.state.data.practice_solves
         if 0 <= self.last_solve_index < len(solves):
             solve = solves[self.last_solve_index]
-            self._open_analysis(solve.scramble)
+            self._open_saved_analysis(solve)
 
-    def _open_analysis(self, scramble: str):
+    def _open_saved_analysis(self, solve):
+        # Older solves predate editable sessions; their original ID gives the focus.
+        original = default_session(self.state.data.active_practice_session)
+        self._open_analysis(solve.scramble, solve.focus or mode_category(original.mode))
+
+    def _open_analysis(self, scramble: str, focus=None):
         if self.running or self.holding_space or not scramble: return
-        # Focus is part of the permanent session ID, including for old history rows.
-        focus = self.state.practice_session_category(self.state.data.active_practice_session)
+        focus = focus or self.state.practice_session_category(self.state.data.active_practice_session)
         if self.open_analysis_callback:
             self.open_analysis_callback(scramble, 'edges' if focus == 'edges' else 'corners')
 
@@ -1112,7 +1183,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
                                           on_click=lambda e, s=solve.scramble: self._open_solve_memo(s)),
                             ft.IconButton(feature_icon('walkthrough', 18), width=32, height=32, padding=4,
                                           tooltip=tr('3-style analysis · saved solve'),
-                                          on_click=lambda e, s=solve: self._open_analysis(s.scramble)),
+                                          on_click=lambda e, s=solve: self._open_saved_analysis(s)),
                             ft.IconButton(ft.Icons.DELETE_OUTLINE, icon_size=17, icon_color=ft.Colors.ON_SURFACE_VARIANT, width=32, height=32, padding=4, tooltip=tr('Delete solve'),
                                           on_click=lambda e, i=idx: self._delete_solve(i)),
                         ], spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER),

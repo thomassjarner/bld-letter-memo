@@ -1,3 +1,10 @@
+# 2.67.0 · Timer sessions
+
+Use the plus and pencil beside Session for new sessions and edits. The scramble
+panel shows the current mode or matching case count. Each session has independent
+filters, including a Learning only shortcut. Small screens keep the session and
+scheme together and leave filter results and actions visible while scrolling.
+
 # 2.66.0 · Practice and playback
 
 - Use the arrows beside Play to see a single turn forward or backward. A move in the written sequence still jumps directly to that point.
