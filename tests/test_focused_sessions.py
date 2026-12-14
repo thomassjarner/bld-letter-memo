@@ -9,10 +9,10 @@ from unittest.mock import patch
 import flet as ft
 import pytest
 
-from core.cube_definitions import CATEGORY_STICKER_ORDER, EDGE_PIECES
+from core.cube_definitions import CATEGORY_STICKER_ORDER, EDGE_PIECES, CORNER_PIECES
 from core.focused_scrambles import (CORNER_FACELETS, EDGE_FACELETS, EDGE_NAMES, SOLVED,
     constructed_scramble, generate_focused, in_scramble_frame, parity_algorithm,
-    permutation_parity, sample_state, state_facelets)
+    permutation_parity, sample_state, state_facelets, parity_edges)
 from core.scramble_generator import ScrambleGenerator
 from core.tracer import ScrambleTracer, _at, _memo_swap_edge_identities, _solved, simulate
 from data.models import AppData, PracticeSolve
@@ -29,13 +29,13 @@ def assert_focused(scramble, category, scheme, expected_odd=None):
         assert not result.three_style_parity_applied
         assert result.edge_targets or result.edge_orientation
     else:
-        expected = (_memo_swap_edge_identities(_solved(), scheme.edges.buffer_piece, scheme.edge_parity_partner)
-                    if result.three_style_parity_applied else _solved())
+        cp, _ = decode(state_facelets(state), CORNER_FACELETS)
+        odd = bool(permutation_parity(cp))
+        expected = _memo_swap_edge_identities(_solved(), *parity_edges(scheme)) if odd else _solved()
         assert all(_at(state, p) == _at(expected, p) for p in CATEGORY_STICKER_ORDER['edges'])
-        assert not result.edge_targets and not result.edge_orientation
         assert result.corner_targets or result.corner_orientation
         if expected_odd is not None:
-            assert result.three_style_parity_applied == expected_odd
+            assert odd == expected_odd
     return result
 
 
@@ -71,13 +71,13 @@ def test_sampled_states_obey_permutation_orientation_and_category_constraints(ca
         else:
             expected = list(range(12))
             if odd:
-                a, b = EDGE_NAMES.index('FR'), EDGE_NAMES.index('BL')
+                a, b = (EDGE_NAMES.index(p) for p in parity_edges(scheme))
                 expected[a], expected[b] = expected[b], expected[a]
             assert ep == expected and eo == [0] * 12
         odd_count += odd
         seen.add(facelets)
     assert len(seen) == 400
-    if category == 'corners' and three_style:
+    if category == 'corners':
         assert 160 <= odd_count <= 240  # deterministic sample of the fair parity coin
     else:
         assert odd_count == 0
@@ -138,7 +138,7 @@ def test_normal_scramble_generation_and_missing_scheme_keep_working():
     assert ScrambleGenerator(random.Random(5)).generate() == ScrambleGenerator(random.Random(5)).generate(category='all')
     assert len(ScrambleGenerator(random.Random(5)).generate(add_bld_orientation=False).split()) == 22
     with patch('core.focused_scrambles.solve_facelets', return_value=None):
-        for category in ('edges', 'corners'):
+        for category in ('edges', 'corners_only'):
             algorithm = ScrambleGenerator(random.Random(5)).generate(category=category)
             scheme = letter_scheme()
             assert_focused(algorithm, category, scheme)
@@ -231,24 +231,23 @@ def test_running_solve_blocks_session_switch_and_setting_changes_refresh_focused
         generate.assert_not_called()
 
 
-def test_invalid_parity_settings_do_not_switch_sessions_or_allow_empty_timed_solves():
+def test_unsupported_corner_buffer_does_not_switch_or_allow_empty_timed_solves():
     _, repo, timer = timer_with_history()
-    timer.state.active_scheme.edge_parity_partner = 'DF'
+    scheme = timer.state.active_scheme
+    scheme.corners.buffer_piece, scheme.corners.buffer_sticker = 'DFR', 'RDF'
     original = timer.current_scramble
     switch(timer, 'Session 3')
     assert repo.data.active_practice_session == 'Session 1'
-    assert timer.current_scramble == original and 'different parity helper' in timer.status_text.value
-    # Loading/importing a focused session with invalid settings must not crash
-    # startup or allow a stale full scramble to be timed as corner practice.
+    assert timer.current_scramble == original and 'UFR or UBL' in timer.status_text.value
     repo.data.active_practice_session = 'Session 3'
     timer.refresh(update=False)
     assert timer._scramble_error
     timer._start_timer(10)
     assert not timer.running
-    timer.state.active_scheme.edge_parity_partner = 'FR'
+    scheme.corners.buffer_piece, scheme.corners.buffer_sticker = 'UFR', 'RUF'
     timer.refresh(update=False)
     assert not timer._scramble_error
-    assert_focused(timer.current_scramble, 'corners', timer.state.active_scheme)
+    assert_focused(timer.current_scramble, 'corners', scheme)
 
 
 @pytest.mark.parametrize('session,invalid', [('Session 2', False), ('Session 3', True)])
@@ -257,7 +256,8 @@ def test_saved_focused_session_loads_at_startup_without_changing_its_history(ses
     scheme = letter_scheme()
     scheme.three_style_enabled = True
     if invalid:
-        scheme.edge_parity_partner = scheme.edges.buffer_piece
+        scheme.corners.buffer_piece = 'DFR'
+        scheme.corners.buffer_sticker = 'RDF'
     repo.data.schemes = {scheme.name: scheme}
     repo.data.active_scheme = scheme.name
     repo.data.active_practice_session = session
@@ -288,3 +288,80 @@ def test_imported_session_change_clears_stale_result_buttons_before_they_can_edi
                                              timer.plus2_button, timer.dnf_button))
     timer._mark_last('plus2')
     assert repo.data.practice_sessions == before
+
+
+@pytest.mark.parametrize('piece,pair', [('UFR', ('UF', 'UR')), ('UBL', ('UB', 'UL'))])
+def test_corner_parity_uses_piece_for_every_sticker_and_ignores_edge_configuration(piece, pair):
+    scheme = letter_scheme()
+    for corner_sticker in CORNER_PIECES[piece]:
+        scheme.corners.buffer_piece, scheme.corners.buffer_sticker = piece, corner_sticker
+        for edge_piece, edge_stickers in EDGE_PIECES.items():
+            for edge_sticker in edge_stickers:
+                scheme.edges.buffer_piece, scheme.edges.buffer_sticker = edge_piece, edge_sticker
+                # A formerly invalid equal buffer/helper must also work.
+                scheme.edge_parity_partner = edge_piece
+                for enabled in (False, True):
+                    scheme.three_style_enabled = enabled
+                    before = deepcopy(scheme.to_dict())
+                    assert parity_edges(scheme) == pair
+                    for seed in (4, 5):
+                        facelets, odd = sample_state('corners', random.Random(seed), scheme)
+                        cp, co = decode(facelets, CORNER_FACELETS)
+                        ep, eo = decode(facelets, EDGE_FACELETS)
+                        expected = list(range(12))
+                        if odd:
+                            a, b = map(EDGE_NAMES.index, pair)
+                            expected[a], expected[b] = expected[b], expected[a]
+                        assert ep == expected and not any(eo)
+                        assert permutation_parity(cp) == permutation_parity(ep) == odd
+                        assert sum(co) % 3 == 0
+                    assert scheme.to_dict() == before
+        # The corner mode does not need an edge buffer configured at all.
+        scheme.edges.buffer_piece = scheme.edges.buffer_sticker = None
+        assert parity_edges(scheme) == pair
+        scheme.corners.buffer_piece = None  # Older sticker-only import.
+        assert parity_edges(scheme) == pair
+
+
+def test_corner_parity_context_changes_only_for_physical_corner_buffer():
+    _, _, timer = timer_with_history()
+    switch(timer, 'Session 3')
+    scheme = timer.state.active_scheme
+    with patch.object(timer.generator, 'generate', return_value='R U') as generate:
+        scheme.edges.buffer_piece = scheme.edges.buffer_sticker = 'UF'
+        scheme.edge_parity_partner = 'UF'
+        scheme.three_style_enabled = not scheme.three_style_enabled
+        scheme.corners.buffer_sticker = 'BUL'  # Same UBL piece.
+        timer.refresh(update=False)
+        generate.assert_not_called()
+        scheme.corners.buffer_piece, scheme.corners.buffer_sticker = 'UFR', 'RUF'
+        timer.refresh(update=False)
+        generate.assert_called_once()
+
+
+@pytest.mark.parametrize('piece,pair', [('UFR', ('UF', 'UR')), ('UBL', ('UB', 'UL'))])
+@pytest.mark.parametrize('use_solver', [False, True])
+def test_generated_corner_parity_scramble_has_the_exact_fixed_swap(piece, pair, use_solver):
+    if use_solver and shutil.which('node') is None:
+        pytest.skip('Native solver bridge needs Node')
+    scheme = letter_scheme()
+    scheme.three_style_enabled = False
+    scheme.corners.buffer_piece = piece
+    scheme.corners.buffer_sticker = next(s for s in CORNER_PIECES[piece] if s != piece)
+    scheme.edges.buffer_piece, scheme.edges.buffer_sticker = 'DF', 'FD'
+    scheme.edge_parity_partner = 'DF'
+    # Seed 5 samples odd permutation parity.
+    wanted, odd = sample_state('corners', random.Random(5), scheme)
+    assert odd
+    def verify():
+        source = generate_focused('corners', random.Random(5), scheme)
+        net = simulate(source, scheme.memo_up, scheme.memo_front, scheme.scramble_from_own_orientation)
+        expected = _memo_swap_edge_identities(_solved(), *pair)
+        assert all(_at(net, s) == _at(expected, s) for s in CATEGORY_STICKER_ORDER['edges'])
+        if use_solver:
+            assert state_facelets(net) == wanted
+    if use_solver:
+        verify()
+    else:
+        with patch('core.focused_scrambles.solve_facelets', return_value=None):
+            verify()

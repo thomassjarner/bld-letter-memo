@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.67.1
+
+- Corner parity scrambles use the corner buffer piece: UFR → UF/UR, UBL → UB/UL.
+- Buffer sticker, edge buffer, helper and the scheme's 3-style switch no longer select the physical practice swap.
+- Strict corners-only mode still leaves every edge solved. Existing memo-swap settings are retained.
+
 ## 2.67.0
 
 - Create named Blind Timer sessions and rename them without moving their solve histories.

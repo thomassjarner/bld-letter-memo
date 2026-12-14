@@ -12,7 +12,7 @@ def mode_options():
         'blind': (tr('Random state BLD'), tr('Full cube with a random starting orientation.')),
         'corners_only': (tr('Corners only'), tr('Keep all edges solved.')),
         'edges': (tr('Edges only'), tr('Keep all corners solved.')),
-        'corners': (tr('Corners with parity'), tr('With 3-style, half the scrambles swap the buffer and helper edges.')),
+        'corners': (tr('Corners with parity'), tr('UFR: UF ↔ UR. UBL: UB ↔ UL. About half the scrambles need parity.')),
         'moves': (tr('Random moves'), tr('22 moves plus a random blind orientation.')),
     }
 

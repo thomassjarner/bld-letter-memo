@@ -3,7 +3,7 @@
 A compact training workspace for blindfolded 3×3 Rubik’s Cube solving.
 Build a letter scheme and pair dictionary, train memo, time solves, trace
 scrambles and study algorithms. Built with Python and Flet; runs in a browser
-or as a desktop app. Current version: **2.67.0**.
+or as a desktop app. Current version: **2.67.1**.
 
 Copy the address bar to share the screen you're on. For example, `#/timer/stats`
 opens Blind Timer statistics, and `#/methods/edges/cases/UB/UL` opens the UF → UB → UL
@@ -426,9 +426,13 @@ starts a fresh scramble and keeps past results in the same statistics.
   for this mode; the web build uses its bundled JavaScript solver.
 - **Corners only** always leaves the edges solved.
 - **Edges only** always leaves the corners solved.
-- **Corners with parity** follows your scheme. With 3-style on, half the scrambles
-  on average swap the buffer and helper edges. This preserves the original
-  corners session's behavior.
+- **Corners with parity** uses the physical corner buffer: UFR swaps UF/UR,
+  and UBL swaps UB/UL on odd scrambles (about half). Any buffer sticker on that
+  corner works. The edge buffer, parity-helper setting and 3-style checkbox do not
+  control this scramble mode. Choose **Corners only** to keep every edge solved.
+  Other corner buffers need **Corners only** until a fixed pairing is defined.
+  These physical practice swaps are separate from the configured virtual edge
+  memo swap in Scramble Memo.
 - **Random moves** uses the previous 22-turn generator with a blind orientation.
 
 Each session remembers its filters. When the switch is on, the timer builds

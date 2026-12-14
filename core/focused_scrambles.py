@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections import deque
 from functools import lru_cache
 
-from core.cube_definitions import EDGE_PIECES, EDGE_STICKER_ORDER, face_groups, find_piece_for_sticker
+from core.cube_definitions import CORNER_PIECES, EDGE_PIECES, EDGE_STICKER_ORDER, face_groups, find_piece_for_sticker
 from core.tracer import COLOR_FACE, VEC, _apply, _at, _solved, simulate
 
 
@@ -34,22 +34,26 @@ def permutation_parity(permutation):
 
 
 def parity_edges(scheme):
-    buffer = scheme.edges.buffer_sticker or scheme.edges.buffer_piece
-    piece = find_piece_for_sticker(buffer, EDGE_PIECES) if buffer else None
-    helper = scheme.edge_parity_partner or 'UR'
-    if piece is None or helper not in EDGE_PIECES or piece == helper:
-        raise ValueError('For 3-style corner practice, choose an edge buffer and a different parity helper edge in Letter Schemes.')
-    return piece, helper
+    """Fixed physical edge swap for corner practice, independent of edge memo."""
+    from core.messages import message
+    cat = scheme.corners if scheme is not None else None
+    # Prefer the stored piece; tolerate older imports that only stored a sticker.
+    chosen = (cat.buffer_piece or cat.buffer_sticker) if cat is not None else None
+    piece = find_piece_for_sticker(chosen, CORNER_PIECES) if chosen else None
+    pair = {'UFR': ('UF', 'UR'), 'UBL': ('UB', 'UL')}.get(piece)
+    if pair is None:
+        raise ValueError(message('For Corners with parity, choose a UFR or UBL corner buffer. Any sticker on that piece works.'))
+    return pair
 
 
 def sample_state(category, rng, scheme=None):
     """Sample a legal restricted state and return (facelets, odd corners)."""
     if category not in (*PURE_CYCLES, 'blind', 'corners_only'):
         raise ValueError('Unknown focused scramble category')
-    three_style = category == 'corners' and scheme is not None and scheme.three_style_enabled
-    pair = parity_edges(scheme) if three_style else None
+    corner_parity = category == 'corners'
+    pair = parity_edges(scheme) if corner_parity else None
     full = category == 'blind'
-    odd = bool(rng.randrange(2)) if three_style or full else False
+    odd = bool(rng.randrange(2)) if corner_parity or full else False
     cp, ep = list(range(8)), list(range(12))
     co, eo = [0] * 8, [0] * 12
     # Uniform permutations conditioned on shared parity. The final twist/flip
@@ -63,7 +67,7 @@ def sample_state(category, rng, scheme=None):
         for i in range(len(orientations) - 1):
             orientations[i] = rng.randrange(base)
         orientations[-1] = -sum(orientations[:-1]) % base
-    if odd and three_style:
+    if odd and corner_parity:
         a, b = (EDGE_NAMES.index(piece) for piece in pair)
         ep[a], ep[b] = ep[b], ep[a]
     facelets = list(SOLVED)

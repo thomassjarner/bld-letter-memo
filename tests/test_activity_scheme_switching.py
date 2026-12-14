@@ -83,17 +83,17 @@ def test_timer_keeps_compatible_focused_scrambles_and_freezes_the_picker_while_t
         assert timer.current_scramble == 'R U' and generate.call_count == 1
         pick(timer.session_dropdown, 'Session 3')
         pick(timer.scheme_dropdown, a.name)
-        assert timer.current_scramble == 'U F' and generate.call_count == 3
+        assert timer.current_scramble == 'R D' and generate.call_count == 2
         for holding, running in ((True, False), (False, True)):
             timer.holding_space, timer.running = holding, running
             timer._safe_update()
             pick(timer.scheme_dropdown, b.name)
             assert repo.data.active_scheme == a.name and timer.scheme_dropdown.disabled
-            assert timer.scheme_dropdown.value == a.name and timer.current_scramble == 'U F'
+            assert timer.scheme_dropdown.value == a.name and timer.current_scramble == 'R D'
         timer.holding_space = timer.running = False
         timer._safe_update()
         pick(timer.scheme_dropdown, b.name)
-        assert not timer.scheme_dropdown.disabled and timer.current_scramble == 'F D'
+        assert not timer.scheme_dropdown.disabled and timer.current_scramble == 'R D'
 
 
 def test_progressive_memo_pins_its_plan_and_3style_trainer_pins_its_round():

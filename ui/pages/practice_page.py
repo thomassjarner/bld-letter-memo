@@ -666,8 +666,13 @@ class PracticePage(ThemeAwarePage, ft.Column):
             return (session, mode)
         frame = ((scheme.memo_up, scheme.memo_front) if scheme and not scheme.scramble_from_own_orientation
                  else ('W', 'G'))
-        parity = ((scheme.edges.buffer_sticker or scheme.edges.buffer_piece, scheme.edge_parity_partner or 'UR')
-                  if mode == 'corners' and scheme and scheme.three_style_enabled else None)
+        # Use the same physical pair as generation. Invalid selections get a
+        # stable context too; _generate_scramble reports the actionable error.
+        from core.cube_definitions import CORNER_PIECES, find_piece_for_sticker
+        corner = scheme.corners if scheme else None
+        chosen = (corner.buffer_piece or corner.buffer_sticker) if corner else None
+        piece = find_piece_for_sticker(chosen, CORNER_PIECES) if chosen else None
+        parity = piece if mode == 'corners' else None
         return (session, mode, frame, parity)
 
     def _generate_scramble(self, session=None):

@@ -1,3 +1,9 @@
+# 2.67.1 · Corner parity
+
+The session editor explains the fixed UFR and UBL practice swaps. The scramble
+queue follows the physical corner buffer; changing its sticker or edge settings
+does not discard the current scramble.
+
 # 2.67.0 · Timer sessions
 
 Use the plus and pencil beside Session for new sessions and edits. The scramble
