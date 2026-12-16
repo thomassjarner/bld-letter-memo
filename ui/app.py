@@ -38,7 +38,7 @@ HOME_INDEX, SCHEMES_INDEX, PAIRS_INDEX, SCRAMBLE_INDEX, METHOD_INDEX, PRACTICE_I
 
 
 async def main(page: ft.Page):
-    page.title = "BLD Letter Memo · 2.68.0"
+    page.title = "BLD Letter Memo · 2.69.0"
     page.theme = build_theme()
     page.dark_theme = build_theme(dark=True)
     page.padding = 0
@@ -158,7 +158,7 @@ async def main(page: ft.Page):
             ft.Icon(ft.Icons.VIEW_IN_AR_OUTLINED, size=28, color=ft.Colors.PRIMARY, key="brand_mark"),
             *([] if compact else [ft.Column([
                 ft.Text("BLD Letter Memo", size=16, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
-                ft.Text(tr("Blindfold training · v{0}", "2.68.0"), size=10, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Text(tr("Blindfold training · v{0}", "2.69.0"), size=10, color=ft.Colors.ON_SURFACE_VARIANT),
             ], spacing=1)]),
         ], spacing=9, tight=True)
 
@@ -377,7 +377,8 @@ async def main(page: ft.Page):
                 flags = await ft.SemanticsService().get_accessibility_features()
             except (RuntimeError, ValueError, TimeoutError, ft.FletException):
                 return  # Older clients use Flutter's native animation behavior.
-            if flags.disable_animations:
+            page._bld_reduced_motion = flags.disable_animations or getattr(flags, "reduce_motion", False)
+            if page._bld_reduced_motion:
                 for host in (content_area, practice_page.switcher):
                     set_reduced_motion(host, True)
                 page.update()

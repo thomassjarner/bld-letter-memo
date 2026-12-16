@@ -23,6 +23,34 @@ def success_color(dark):
     return '#79D99B' if dark else '#126734'
 
 
+# Anchor the button at its lower edge. Its label rises a fraction of a pixel
+# while the layout and the pointer's target stay put.
+def _button_scale(active):
+    return ft.Scale(scale=1.025 if active else 1.0, alignment=ft.Alignment.BOTTOM_CENTER,
+                    transform_hit_tests=False)
+
+
+async def _hover_button(event):
+    button = event.control
+    if button.parent is None:
+        return
+    entered = event.data is True or str(event.data).lower() == "true"
+    active = entered and not button.disabled and not getattr(event.page, "_bld_reduced_motion", False)
+    target = _button_scale(active)
+    if button.scale != target:
+        button.scale = target
+        button.update()
+
+
+def _prepare_button_motion(button):
+    if button.on_hover is None and button.scale is None and button.animate_scale is None:
+        button.scale = _button_scale(False)
+        button.animate_scale = ft.Animation(240, ft.AnimationCurve.EASE_OUT_CUBIC)
+        button.on_hover = _hover_button
+    elif button.disabled and button.on_hover is _hover_button and button.scale.scale != 1.0:
+        button.scale = _button_scale(False)
+
+
 def _defaults(control):
     if isinstance(control, (ft.Text, ft.TextField, ft.Dropdown)) and control.color is None:
         control.color = ft.Colors.ON_SURFACE
@@ -39,6 +67,7 @@ def _defaults(control):
         if control.unselected_label_color is None:
             control.unselected_label_color = ft.Colors.ON_SURFACE_VARIANT
     if isinstance(control, (ft.TextButton, ft.OutlinedButton, ft.FilledButton, ft.Button, ft.IconButton)):
+        _prepare_button_motion(control)
         if control.style is None:
             control.style = ft.ButtonStyle()
         if control.style.color is None:

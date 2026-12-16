@@ -35,7 +35,14 @@ def build_theme(dark=False, light_theme=DEFAULT_LIGHT_THEME):
         surface_container="#1C2822", surface_container_high="#24322B", surface_container_highest="#2C3B32",
         outline="#72867A", outline_variant="#35473D", error="#FFB4AB", tertiary="#FFD08A",
     ) if dark else dict(get_light_theme(light_theme).colors)
+    ink = "#FFFFFF" if dark else "#000000"
+    interaction_colors = {
+        ft.ControlState.PRESSED: ft.Colors.with_opacity(0.13, ink),
+        ft.ControlState.FOCUSED: ft.Colors.with_opacity(0.18, ink),
+        ft.ControlState.HOVERED: ft.Colors.with_opacity(0.07 if dark else 0.045, ink),
+    }
     button = ft.ButtonStyle(
+        overlay_color=interaction_colors,
         shape=ft.RoundedRectangleBorder(radius=8),
         padding=ft.Padding.symmetric(horizontal=12, vertical=8),
         icon_size=ICON_SIZE,
@@ -56,7 +63,7 @@ def build_theme(dark=False, light_theme=DEFAULT_LIGHT_THEME):
         text_button_theme=ft.TextButtonTheme(style=button),
         filled_button_theme=ft.FilledButtonTheme(style=button),
         icon_button_theme=ft.IconButtonTheme(style=ft.ButtonStyle(
-            icon_size=ICON_SIZE, padding=6, shape=ft.RoundedRectangleBorder(radius=8))),
+            icon_size=ICON_SIZE, padding=6, overlay_color=interaction_colors, shape=ft.RoundedRectangleBorder(radius=8))),
         scrollbar_theme=ft.ScrollbarTheme(thickness=5, radius=4),
     )
 

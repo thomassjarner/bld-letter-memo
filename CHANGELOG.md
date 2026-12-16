@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.69.0
+
+- Buttons gently grow on pointer hover and settle back on exit. The shade follows the current theme and reduced motion keeps buttons still.
+
 ## 2.68.0
 
 - Organize global settings into General, Appearance, Account & sync, and Backup & data.

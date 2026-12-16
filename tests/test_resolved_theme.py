@@ -66,3 +66,25 @@ def test_filled_button_wire_style_uses_resolved_colors():
     button.before_update()
     assert button._internals['style'].color[ft.ControlState.DEFAULT] == '#00382F'
     assert button._internals['style'].bgcolor[ft.ControlState.DEFAULT] == '#6DD8C3'
+
+
+def test_hover_returns_to_rest_and_respects_reduced_motion():
+    import asyncio
+    from types import SimpleNamespace
+    from unittest.mock import Mock, PropertyMock, patch
+
+    button = ft.TextButton("Practice")
+    apply_palette(button, False)
+    page = SimpleNamespace(_bld_reduced_motion=False)
+    event = SimpleNamespace(control=button, data=True, page=page)
+    with patch.object(ft.TextButton, 'parent', new_callable=PropertyMock, return_value=page), \
+         patch.object(ft.TextButton, 'update', Mock()):
+        asyncio.run(button.on_hover(event))
+        assert button.scale.scale > 1
+        event.data = "false"
+        asyncio.run(button.on_hover(event))
+        assert button.scale.scale == 1
+        page._bld_reduced_motion = True
+        event.data = "true"
+        asyncio.run(button.on_hover(event))
+        assert button.scale.scale == 1
