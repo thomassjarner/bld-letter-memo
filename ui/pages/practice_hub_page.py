@@ -3,7 +3,7 @@ from core.messages import message
 from ui.language import present, tr
 import flet as ft
 
-from ui.design import activity_card, page_heading
+from ui.design import activity_card, page_heading, panel, section_title
 from ui.navigation_motion import route_switcher
 from ui.routes import report_navigation
 from ui.pages.progressive_memo_page import ProgressiveMemoPage
@@ -65,9 +65,17 @@ class PracticeHubPage(ThemeAwarePage, ft.Column):
         ]
         for card in activities:
             card.col = {"xs": 12, "md": 6, "xl": 3}
+        self.cycle_break_switch = ft.Switch(label=tr('Allow cycle breaks'), value=self.state.data.practice_allow_cycle_breaks,
+            label_text_style=ft.TextStyle(size=13), on_change=lambda e: self.state.set_practice_cycle_breaks(e.control.value))
+        practice_settings = panel(ft.Column([section_title(message('Filtered practice scrambles'), ft.Icons.TUNE),
+            ft.Text(tr('Blind Timer and Progressive Memo'), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+            self.cycle_break_switch,
+            ft.Text(tr('Off: follow the buffer without a cycle break. On: cases are checked using your scheme’s preferred breaks. Choosing a different break can give you a different case.'),
+                    size=12, color=ft.Colors.ON_SURFACE_VARIANT)], spacing=6, tight=True))
         self.menu.controls = [
             page_heading(message('Practice'), message('Choose what to train: complete solves, memo, or 3-style algorithms.')),
             ft.ResponsiveRow(activities, spacing=12, run_spacing=12),
+            practice_settings,
             ft.ExpansionTile(title=ft.Text(tr('More practice modes'), size=14, color=ft.Colors.ON_SURFACE),
                 subtitle=ft.Text(tr('Planned activities'), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                 expanded=False, maintain_state=True, dense=True, tile_padding=0, controls_padding=8,
@@ -107,6 +115,7 @@ class PracticeHubPage(ThemeAwarePage, ft.Column):
         self.progressive.set_viewport(width, height)
 
     def refresh(self, update=True):
+        self.cycle_break_switch.value = self.state.data.practice_allow_cycle_breaks
         if self.mode == "progressive":
             self.progressive.refresh(update=update)
 

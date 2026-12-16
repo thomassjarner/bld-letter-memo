@@ -1,6 +1,8 @@
 """Simplified Chinese interface copy. Braced fields are opaque application data."""
 
 MESSAGES = {
+    'Language, appearance, account sync, and backups.': '语言、外观、账号同步和备份。',
+    'Blind Timer and Progressive Memo': '盲拧计时和渐进记忆',
     'For Corners with parity, choose a UFR or UBL corner buffer. Any sticker on that piece works.': '角块奇偶打乱需要选择 UFR 或 UBL 缓冲块，该块的任意贴纸均可。',
     'UFR: UF ↔ UR. UBL: UB ↔ UL. About half the scrambles need parity.': 'UFR：UF ↔ UR；UBL：UB ↔ UL。约一半打乱需要奇偶校验。',
     'New timer session': '新建计时分组',

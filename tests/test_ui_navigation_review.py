@@ -191,8 +191,6 @@ def test_settings_backup_and_rating_controls_are_present_and_layout_does_not_wri
     backup=settings.controls[1].controls[1]
     export=next(c for c in walk(backup) if isinstance(c,ft.FilledButton) and c.content=='Export backup')
     import_button=next(c for c in walk(backup) if isinstance(c,ft.OutlinedButton) and c.content=='Import backup')
-    assert isinstance(settings.rating_palette_area,ft.ResponsiveRow)
-    assert len(settings.rating_palette_area.controls)==repo.data.rating_color_levels
     picker=SimpleNamespace(save_file=AsyncMock(return_value='backup.json'),pick_files=AsyncMock(return_value=[]))
     with patch('flet.FilePicker',return_value=picker),patch.object(type(settings),'update'):
         asyncio.run(export.on_click(None))
@@ -200,3 +198,18 @@ def test_settings_backup_and_rating_controls_are_present_and_layout_does_not_wri
         asyncio.run(import_button.on_click(None))
         assert settings._pending_import is None
     assert repo.data.to_dict()==before
+
+def test_letter_pair_rating_dialog_uses_saved_mode_and_shows_palette_for_colors():
+    page, repo = mount()
+    pairs = click_nav(page, 'Letter Pairs')
+    button = next(c for c in walk(pairs.heading) if getattr(c, 'tooltip', None) == 'Letter pair ratings')
+    with patch('ui.pages.letter_pairs_page.show_themed_dialog') as show:
+        button.on_click(None)
+    assert show.call_args.args[1] is pairs.rating_dialog
+    assert pairs.rating_palette_area.visible == (repo.data.letter_pair_rating_mode == 'colors')
+    with patch.object(ft.AlertDialog, 'update'):
+        pairs.rating_mode_dropdown.value = 'colors'
+        pairs.rating_mode_dropdown.on_select(SimpleNamespace(control=pairs.rating_mode_dropdown))
+    assert repo.data.letter_pair_rating_mode == 'colors'
+    assert pairs.rating_levels_dropdown.visible and pairs.rating_palette_area.visible
+    assert len(pairs.rating_palette_area.controls) == repo.data.rating_color_levels

@@ -118,7 +118,9 @@ class LetterPairsPage(ThemeAwarePage, ft.Column):
                     color=ft.Colors.ON_SURFACE, expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
             self.heading_description,
             self.filter_button,
-        ], spacing=16), height=42)
+            ft.IconButton(ft.Icon(ft.Icons.SETTINGS_OUTLINED, semantics_label=tr('Letter pair ratings')),
+                          tooltip=tr('Letter pair ratings'), on_click=self._open_ratings),
+        ], spacing=8), height=42)
         self.controls = [self.heading, self.tabbar, self.content_area]
         self._layout_viewport()
         self.refresh(update=False)
@@ -201,6 +203,100 @@ class LetterPairsPage(ThemeAwarePage, ft.Column):
             self.content_area.controls = [self.stats_scroll]
         else:
             self.content_area.controls = [self.filters_panel, self.group_controls, self.table_header, self.rows_view]
+
+    def _open_ratings(self, e=None):
+        self.rating_mode_dropdown = ft.Dropdown(
+            label=tr('Rating system'),
+            width=190, height=42, dense=True, text_size=13,
+            value=self.state.data.letter_pair_rating_mode,
+            options=[
+                ft.DropdownOption("numeric", tr('Numerical (1–5)')),
+                ft.DropdownOption("colors", tr('Colors')),
+                ft.DropdownOption("qualitative", tr('Bad / Mid / Good')),
+            ],
+            on_select=self._rating_mode_changed,
+        color=ft.Colors.ON_SURFACE, label_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT), hint_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT))
+        self.rating_levels_dropdown = ft.Dropdown(
+            label=tr('Color levels'), width=125, height=42, dense=True, text_size=13, value=str(self.state.data.rating_color_levels),
+            options=[ft.DropdownOption(str(x), present(str(x))) for x in (3, 4, 5)],
+            on_select=self._rating_levels_changed,
+        color=ft.Colors.ON_SURFACE, label_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT), hint_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT))
+        self.rating_palette_area = ft.ResponsiveRow(spacing=10, run_spacing=10)
+        self._rebuild_rating_palette()
+
+        self.rating_dialog = ft.AlertDialog(
+            modal=True, scrollable=True, title=ft.Text(tr('Letter pair ratings')),
+            content=ft.Container(ft.Column([
+                ft.Row([self.rating_mode_dropdown, self.rating_levels_dropdown], wrap=True),
+                ft.Text(tr('Ratings stay on a common 1–5 scale. Changing the color scale never rewrites old grades; review those pairs with the Update grades filter.'), size=12),
+                self.rating_palette_area,
+            ], tight=True), width=min(640, self._viewport[0] - 64)),
+            actions=[ft.FilledButton(tr('Done'), on_click=self._close_ratings)],
+        )
+        self._show_color_options()
+        show_themed_dialog(self.page, self.rating_dialog, self.state.data.dark_mode, self.state.data.light_theme)
+
+    def _show_color_options(self):
+        colors = self.state.data.letter_pair_rating_mode == 'colors'
+        self.rating_levels_dropdown.visible = self.rating_palette_area.visible = colors
+
+    def _close_ratings(self, e):
+        self.page.pop_dialog()
+        self.refresh()
+
+    def _rating_mode_changed(self, e):
+        self.state.set_letter_pair_rating_mode(e.control.value)
+        self._show_color_options()
+        self.rating_dialog.update()
+
+    def _rating_levels_changed(self, e):
+        try:
+            levels = int(e.control.value)
+        except (TypeError, ValueError):
+            return
+        self.state.set_rating_color_levels(levels)
+        self._rebuild_rating_palette()
+        self.rating_palette_area.update()
+
+    def _rebuild_rating_palette(self):
+        rows = []
+        colors = list(self.state.data.rating_color_hexes)
+        grades = list(self.state.data.rating_color_grades)
+        for i, (color, grade) in enumerate(zip(colors, grades)):
+            color_field = ft.TextField(
+                label=tr('Level {0} color', i + 1), value=color, expand=True, height=40, text_size=13, dense=True,
+                on_blur=lambda e, idx=i: self._save_rating_color(idx, e.control),
+                on_submit=lambda e, idx=i: self._save_rating_color(idx, e.control),
+            color=ft.Colors.ON_SURFACE, label_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT), hint_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT))
+            grade_field = ft.TextField(
+                label=tr('Rating'), value=(compose('{0:.2f}', grade).rstrip("0").rstrip(".")), width=72, height=40, text_size=13, dense=True,
+                on_blur=lambda e, idx=i: self._save_rating_grade(idx, e.control),
+                on_submit=lambda e, idx=i: self._save_rating_grade(idx, e.control),
+            color=ft.Colors.ON_SURFACE, label_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT), hint_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT))
+            rows.append(panel(ft.Row([
+                ft.Container(width=22, height=22, bgcolor=color, border_radius=11),
+                color_field, grade_field,
+            ], spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER), padding=10,
+                col={"xs":12,"sm":6,"lg":4}))
+        self.rating_palette_area.controls = rows
+
+    def _save_rating_color(self, index, control):
+        if not self.state.set_rating_color(index, control.value):
+            control.value = self.state.data.rating_color_hexes[index]
+            control.error_text = tr('Use a hex color like #F9A825')
+        else:
+            control.value = self.state.data.rating_color_hexes[index]
+            control.error_text = None
+        control.update()
+
+    def _save_rating_grade(self, index, control):
+        if not self.state.set_rating_color_grade(index, control.value):
+            control.value = str(self.state.data.rating_color_grades[index])
+            control.error_text = tr('Grade must be between 1 and 5')
+        else:
+            control.value = compose('{0:.2f}', self.state.data.rating_color_grades[index]).rstrip('0').rstrip('.')
+            control.error_text = None
+        control.update()
 
     def _open_filters(self, e=None):
         controls = []

@@ -97,14 +97,14 @@ def test_unrecorded_cases_are_new_and_empty_piece_pool_is_intentionally_skipped(
 
 def test_cycle_break_setting_round_trips_old_backups_and_cloud_without_touching_a_scheme():
     page, repo, scheme, _ = workspace()
-    settings = click_nav(page, 'Settings')
+    practice = click_nav(page, 'Practice')
     original = validate(repo.data.to_dict())
-    assert 'practice_allow_cycle_breaks' not in original and not settings.cycle_break_switch.value
-    toggle(settings.cycle_break_switch, True)
+    assert 'practice_allow_cycle_breaks' not in original and not practice.cycle_break_switch.value
+    toggle(practice.cycle_break_switch, True)
     enabled = validate(repo.data.to_dict())
     assert AppData.from_dict(enabled).practice_allow_cycle_breaks and set(enabled)-set(original) == {'practice_allow_cycle_breaks'}
     remote = deepcopy(original); remote['global_words']['QQ'] = 'queen'
     both, conflicts = merge(original, enabled, remote)
     assert not conflicts and both['practice_allow_cycle_breaks'] and both['global_words']['QQ'] == 'queen'
-    toggle(settings.cycle_break_switch, False)
+    toggle(practice.cycle_break_switch, False)
     assert repo.data.to_dict() == original and not AppData.from_dict(original).practice_allow_cycle_breaks

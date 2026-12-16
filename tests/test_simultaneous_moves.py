@@ -149,11 +149,11 @@ def test_changing_the_preference_cancels_an_in_progress_pair_without_publishing_
     assert captions(cube) == "U D'"
 
 
-def test_the_only_simultaneous_switch_is_in_settings_and_the_saved_choice_applies_to_all_method_views():
+def test_the_only_simultaneous_switch_is_in_method_overview_and_the_saved_choice_applies_to_all_method_views():
     page, repo, _, view = open_library()
     before = deepcopy(repo.data.to_dict())
-    settings = click_nav(page, 'Settings')
-    switch = settings.simultaneous_moves_switch
+    view._set_mode('overview')
+    switch = view.simultaneous_moves_switch
     assert isinstance(switch, ft.Switch) and switch.label == 'Simultaneous moves' and not switch.value
     switch.value = True
     switch.on_change(SimpleNamespace(control=switch))
@@ -187,13 +187,15 @@ def test_old_backups_default_off_and_import_updates_the_settings_switch_without_
         if name != 'version': assert restored.to_dict()[name] == value
     assert not AppData.from_dict(dict(old, simultaneous_moves='false')).simultaneous_moves
     settings = click_nav(page, 'Settings')
-    settings.simultaneous_moves_switch.value = True
+    view.state.set_simultaneous_moves(True)
     settings.theme_callback = settings.navigation_callback = None
     settings._pending_import = ('old.json', json.dumps(old).encode())
     fake = SimpleNamespace(update=Mock())
     with patch('flet.controls.base_control.BaseControl.page', property(lambda self: fake)):
         settings._confirm_import(None)
-    assert not settings.simultaneous_moves_switch.value and repo.data.to_dict() == restored.to_dict()
+    click_nav(page, 'Method Library')
+    view._set_mode('overview')
+    assert not view.simultaneous_moves_switch.value and repo.data.to_dict() == restored.to_dict()
 
 
 def test_mounted_step_buttons_animate_coalesced_clicks_and_rewind_directed_halves():

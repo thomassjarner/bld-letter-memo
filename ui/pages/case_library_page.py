@@ -19,7 +19,7 @@ from ui.components.algorithm_converter import AlgorithmConverter
 from ui.components.corner_walkthrough import CornerWalkthrough
 from ui.components.corner_trainer import CornerTrainer, EdgeTrainer
 from ui.components.scheme_picker import scheme_picker, sync_picker
-from ui.design import panel
+from ui.design import panel, section_title
 from ui.feature_icons import feature_icon
 from ui.routes import report_navigation
 from ui.theme_colors import ThemeAwarePage, apply_palette
@@ -246,8 +246,24 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
                 ft.TextButton(present(action), on_click=lambda e, m=mode: self._set_mode(m)),
             ], spacing=6, tight=True), padding=12, col={'xs': 12, 'sm': 6, 'lg': 4})
             for mode, icon, title, detail, action in tools], spacing=10, run_spacing=8))
+        self.simultaneous_moves_switch = ft.Switch(
+            label=tr('Simultaneous moves'), value=self.state.data.simultaneous_moves,
+            label_text_style=ft.TextStyle(size=13),
+            on_change=self._change_playback_grouping,
+        )
+        playback = panel(ft.Column([
+                section_title(message('Algorithm playback'), ft.Icons.SLOW_MOTION_VIDEO),
+                self.simultaneous_moves_switch,
+                ft.Text(tr("Play consecutive opposite-face turns together, shown as (U D'). Applies to U/D, R/L and F/B, including primes and doubles. Saved algorithms and move counts stay the same."),
+                        size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+            ], spacing=8, tight=True))
+        self.overview_controls.append(playback)
         self.overview_controls.append(ft.Text(present(QUALITY_NOTICE), size=11, color=ft.Colors.ON_SURFACE_VARIANT))
         self._layout()
+
+    def _change_playback_grouping(self, e):
+        self.state.set_simultaneous_moves(e.control.value)
+        self.viewer.set_simultaneous_moves(e.control.value)
 
     def _page(self):
         try: return self.page

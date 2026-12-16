@@ -3,7 +3,7 @@
 A compact training workspace for blindfolded 3×3 Rubik’s Cube solving.
 Build a letter scheme and pair dictionary, train memo, time solves, trace
 scrambles and study algorithms. Built with Python and Flet; runs in a browser
-or as a desktop app. Current version: **2.67.1**.
+or as a desktop app. Current version: **2.68.0**.
 
 Copy the address bar to share the screen you're on. For example, `#/timer/stats`
 opens Blind Timer statistics, and `#/methods/edges/cases/UB/UL` opens the UF → UB → UL
@@ -31,7 +31,7 @@ scramble can be shorter when the remaining cases share pieces. Each activity
 keeps its own pass in memory; changing pools or reloading starts a fresh pass.
 
 By default, filtered scrambles trace in one cycle from each active buffer. In
-**Settings → Filtered practice scrambles**, turn on **Allow cycle breaks** to
+**Practice → Filtered practice scrambles**, turn on **Allow cycle breaks** to
 include scrambles checked against your scheme’s break priorities. If you choose a
 different break yourself, you may encounter a case outside your filters. This
 setting also applies to **Learned cases only** in Progressive Memo.
@@ -160,7 +160,7 @@ See [patching instructions](PATCHING.md) for a routine update or the earlier 2.5
 - **Practice** — open Blind Timer, Progressive Memo, or the 3-style corner and edge trainers.
 - **Timer** — a dedicated destination with sessions, history, averages and
   full-cube, edges-only and corners-only training.
-- **Settings** — optional WCA sign-in and cloud sync, five light color themes, dark mode, playback preferences and backup import/export.
+- **Settings** — optional WCA sign-in and cloud sync, five light color themes, dark mode, navigation and backup import/export.
 
 ## Finding your way around
 
@@ -207,8 +207,7 @@ symbols such as Play, Save and Back keep their familiar meanings.
 - **Method Library:** compact screens use a **Workspace** selector so every
   section is reachable. Cube help lives under View options rather than hovering
   over the cube; playback controls have clearer, consistent sizes.
-- **Settings:** appearance/playback and backups are grouped together, with a
-  compact rating-colour editor below.
+- **Settings:** language and navigation are under General. Appearance, account sync and backups have dedicated sections. Open the gear in Letter Pairs for rating options, or Method Library → Overview for algorithm playback.
 
 See [UI_CHANGES.md](UI_CHANGES.md) for the page-by-page UI review.
 

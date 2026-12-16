@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.68.0
+
+- Organize global settings into General, Appearance, Account & sync, and Backup & data.
+- Open rating settings from Letter Pairs, playback settings from Method Library → Overview, and shared filtered scramble settings from Practice. Existing preferences carry over.
+
 ## 2.67.1
 
 - Corner parity scrambles use the corner buffer piece: UFR → UF/UR, UBL → UB/UL.
