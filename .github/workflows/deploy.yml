@@ -30,7 +30,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install Flet
-        run: pip install flet==0.86.3
+        run: pip install "flet[all]==1.1.4"
 
       - name: Publish static web app
         # --base-url must match the repo name for a GitHub Pages *project*
