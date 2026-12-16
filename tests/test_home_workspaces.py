@@ -14,7 +14,7 @@ from test_progressive_memo import letter_scheme
 from test_theme_contrast import contrast
 from ui.design import build_theme
 from ui.feature_icons import FEATURE_NAMES, feature_icon
-from ui.pages.home_page import build_home
+from ui.pages.home_page import build_home, sample_trace
 from ui.theme_colors import apply_palette
 
 
@@ -27,16 +27,15 @@ def launch(page, key):
 def test_home_groups_keep_setup_analysis_learning_and_practice_distinct():
     home = build_home(lambda name: None)
     expected = {
-        "setup": {"Set up your memo", "Set up your letter scheme", "Build your letter pairs"},
-        "analyze": {"Analyze a scramble", "Scramble Memo", "Scramble walkthrough"},
-        "learn": {"Learning material", "Method Library", "Algorithm Playground"},
-        "practice": {"Practice", "Blind Timer", "Progressive Memo", "3-style corner trainer", "3-style edge trainer"},
+        "letters": {"Letters & memo", "Set up your letter scheme", "Build a word list", "Trace a scramble"},
+        "recall": {"Recall drills", "Practice memo", "Drill corners", "Drill edges"},
+        "algorithms": {"3-style algorithms", "Find an algorithm", "Replay a solution", "Test an algorithm"},
     }
     for key, labels in expected.items():
         group = next(c for c in walk(home) if c.key == f"home_group_{key}")
         assert labels <= set(text_values(group))
         buttons = [c for c in walk(group) if isinstance(c, ft.TextButton)]
-        assert len(buttons) == (4 if key == "practice" else 2)
+        assert len(buttons) == 3
         assert all(button.on_click and button.tooltip for button in buttons)
     assert home.scroll == ft.ScrollMode.AUTO
     assert not any(isinstance(c, (ft.TextField, ft.Dropdown, ft.KeyboardListener)) for c in walk(home))
@@ -173,7 +172,7 @@ def test_custom_icon_colors_follow_the_palette_with_readable_focus_and_selection
 def test_new_icon_paints_and_home_links_recolor_after_live_theme_changes():
     page, repo = mount()
     home = page.root.controls[0].content
-    glyph = next(c for c in walk(home) if c.key == "feature_icon_timer")
+    glyph = next(c for c in walk(home) if c.key == "feature_icon_memo")
     original = [shape.paint.color for shape in glyph.shapes]
     settings = click_nav(page, "Settings")
     settings.light_theme_dropdown.on_select(SimpleNamespace(control=SimpleNamespace(value="lavender")))
@@ -184,3 +183,16 @@ def test_new_icon_paints_and_home_links_recolor_after_live_theme_changes():
     colors = build_theme(True).color_scheme
     assert glyph.shapes[0].paint.color == colors.primary
     assert launch(page, "walkthrough").mode == "walkthrough"
+
+def test_home_example_and_resume_edge_trainer():
+    trace = sample_trace()
+    assert trace.edge_targets == ['UR', 'UL'] and trace.edge_memo == 'BC'
+    assert not trace.corner_targets and not trace.corner_orientation and not trace.edge_orientation
+    page, repo = mount()
+    before = deepcopy(repo.data.to_dict())
+    view = launch(page, "edge_trainer")
+    home = click_nav(page, "Home")
+    assert home.resume.visible and home.resume.content == 'Back to Edge trainer'
+    home.resume.on_click(None)
+    assert page.root.controls[0].content is view and view.kind == 'edges' and view.mode == 'trainer'
+    assert repo.data.to_dict() == before

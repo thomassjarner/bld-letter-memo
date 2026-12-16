@@ -71,6 +71,8 @@ def mount(style="top_tabs", width=1440, route="/"):
 
 
 def click_nav(page, label):
+    label = {"Timer":"Solve timer", "Practice":"Practice menu", "Method Library":"3-style algorithms",
+             "Scramble Memo":"Trace a scramble", "方法库":"3-style 公式", "计时器":"还原计时"}.get(label, label)
     candidates = [c for c in walk(page.root) if isinstance(c, ft.TextButton) and c.tooltip == label]
     assert candidates, label
     candidates[0].on_click(None)
@@ -146,17 +148,17 @@ def test_home_has_routes_and_no_embedded_tools():
     routed = []
     home = build_home(routed.append)
     assert not any(isinstance(c, (ft.TextField, ft.Dropdown, ft.KeyboardListener, PracticePage)) for c in walk(home))
-    for button in (c for c in walk(home) if isinstance(c, ft.TextButton)):
+    for button in home.launch_buttons.values():
         button.on_click(None)
-    assert routed == ["Letter Schemes", "Letter Pairs", "Scramble Memo", "Scramble walkthrough",
+    assert sorted(routed) == sorted(["Letter Schemes", "Letter Pairs", "Scramble Memo", "Scramble walkthrough",
                       "Method Library", "Algorithm Playground", "Timer", "Progressive Memo",
-                      "3-style corner trainer", "3-style edge trainer", "Settings"]
+                      "3-style corner trainer", "3-style edge trainer"])
 
 
 def test_nav_order_and_home_default():
     page, _ = mount()
     assert [label for label, _ in app.DESTINATIONS] == ["Home", "Letter Schemes", "Letter Pairs", "Scramble Memo", "Method Library", "Practice", "Timer", "Settings"]
-    assert "Build your memo.\nTrain your recall." in text_values(page.root.controls[0].content)
+    assert "What do you want to practice?" in text_values(page.root.controls[0].content)
     for label, _ in app.DESTINATIONS:
         assert click_nav(page, label) is not None
 

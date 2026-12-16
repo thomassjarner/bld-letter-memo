@@ -10,6 +10,20 @@ def toggle(page, dark):
     next(c for c in walk(page.root) if isinstance(c, ft.IconButton) and c.tooltip == tooltip).on_click(None)
 
 
+def home_text_backgrounds(control, background):
+    # The home banner, filled timer and letter tiles have their own surfaces.
+    if isinstance(control, ft.Container) and isinstance(control.bgcolor, str):
+        background = control.bgcolor
+    if isinstance(control, ft.FilledButton):
+        background = control.style.bgcolor[ft.ControlState.DEFAULT]
+    if isinstance(control, ft.Text):
+        yield id(control), background
+    for child in getattr(control, "controls", []) or []:
+        yield from home_text_backgrounds(child, background)
+    if isinstance(getattr(control, "content", None), ft.Control):
+        yield from home_text_backgrounds(control.content, background)
+
+
 def test_actual_screen_text_and_inputs_switch_both_directions():
     page, repo = mount()
     for dark in (True, False, True):
@@ -21,9 +35,10 @@ def test_actual_screen_text_and_inputs_switch_both_directions():
             view.before_update()
             texts = [c for c in walk(view) if isinstance(c, ft.Text)]
             assert texts and any(c.color == expected for c in texts), label
+            backgrounds = dict(home_text_backgrounds(view, surface)) if label == "Home" else {}
             for text in texts:
                 assert isinstance(text.color, str) and text.color.startswith('#'), (label, text.value, text.color)
-                assert contrast(text.color, surface) >= 4.5, (label, text.value, text.color)
+                assert contrast(text.color, backgrounds.get(id(text), surface)) >= 4.5, (label, text.value, text.color)
             for control in walk(view):
                 if isinstance(control, (ft.TextField, ft.Dropdown)):
                     assert control.color == expected

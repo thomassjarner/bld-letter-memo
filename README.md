@@ -3,7 +3,7 @@
 A compact training workspace for blindfolded 3×3 Rubik’s Cube solving.
 Build a letter scheme and pair dictionary, train memo, time solves, trace
 scrambles and study algorithms. Built with Python and Flet; runs in a browser
-or as a desktop app. Current version: **2.69.0**.
+or as a desktop app. Current version: **2.70.0**.
 
 Copy the address bar to share the screen you're on. For example, `#/timer/stats`
 opens Blind Timer statistics, and `#/methods/edges/cases/UB/UL` opens the UF → UB → UL
@@ -11,7 +11,7 @@ case. Back and Forward revisit the tabs and cases you've opened. A link uses the
 recipient's own history, letter scheme and preferred algorithms; it doesn't send
 your solves, scramble or draft.
 
-To practice what you've learned, mark cases **Learned** in Method Library, then turn on
+To practice what you've learned, mark cases **Learned** in 3-style algorithms, then turn on
 **Learned cases only** beside the scramble in Blind Timer or Progressive Memo. One case
 is enough. Full scrambles use both piece types when available; the Timer's **Edges only**
 and **Corners only** sessions let you focus on one. Your scheme's usual walkthrough
@@ -51,9 +51,9 @@ notation for the shortest listed algorithm. For your own notation, **Use shorter
 setup** appears when a verified shorter form is available. It changes the draft;
 save only if you prefer the new notation.
 
-![Method Library with corner and edge study and trainer shortcuts](docs/method-library.png)
+![3-style algorithms with corner and edge study and trainer shortcuts](docs/method-library.png)
 
-Choose **Corners** (UFR) or **Edges** (UF) in **Method Library**, then browse
+Choose **Corners** (UFR) or **Edges** (UF) in **3-style algorithms**, then browse
 cases or start a recall session. The columns stack on phones. The case library
 shows BLDDB alternatives in source-count order. Choose an alternative or save
 your own moves or commutator; each case keeps its own favorite, notes and
@@ -154,7 +154,7 @@ See [patching instructions](PATCHING.md) for a routine update or the earlier 2.5
   filters for focused editing.
 - **Scramble Memo** — trace a real scramble using your scheme. Explore temporary
   cycle-break alternatives without changing saved preferences.
-- **Method Library** — browse 378 UFR corner cases and 440 UF edge cases, save preferred
+- **3-style algorithms** — browse 378 UFR corner cases and 440 UF edge cases, save preferred
   algorithms, use linked move/commutator fields, explore arbitrary algorithms
   in the Playground, watch a Scramble walkthrough and train case recall.
 - **Practice** — open Blind Timer, Progressive Memo, or the 3-style corner and edge trainers.
@@ -164,37 +164,20 @@ See [patching instructions](PATCHING.md) for a routine update or the earlier 2.5
 
 ## Finding your way around
 
-Desktop tabs keep all eight workspaces together. On compact screens, the header
-shows your current page and **Open navigation** opens the complete page menu.
-Sidebar and pop-out navigation remain available in Settings; their saved
-preferences are retained across screen sizes.
+Home opens with **Time a solve** and **Try a sample**. The sample uses a
+temporary scheme to show how two edge targets become BC and the word bicycle.
+**Back to** reopens the most recent workspace during this visit.
 
-Home groups its shortcuts by what you want to do:
-
-| Category | Destinations |
+| Home section | Activities |
 | --- | --- |
-| **Set up your memo** | Set up your letter scheme; Build your letter pairs |
-| **Analyze a scramble** | Scramble Memo; Scramble walkthrough |
-| **Learning material** | Method Library; Algorithm Playground |
-| **Practice** | Blind Timer; Progressive Memo; 3-style corner and edge trainers |
+| Letters & memo | Set up your letter scheme, build a word list, trace a scramble |
+| Recall drills | Practice memo, drill corners, drill edges |
+| 3-style algorithms | Find an algorithm, replay a solution, test an algorithm |
 
-Each full-width feature row is one keyboard-accessible link. The four groups
-sit in two columns on wider screens and stack into one scrolling column on
-phones. Descriptions and icon badges stay compact, with extra text room on
-narrow screens. Home is a route chooser; it does not embed the tools.
-
-Walkthrough and Playground open their sections directly in the existing
-Method Library. The Method Library Home link opens its overview. Progressive
-Memo opens directly in Practice; its back button still returns to the practice
-menu. The **3-style corner trainer** and **3-style edge trainer** shortcuts open their
-Method Library trainers, with separate filters and sessions. The top navigation and
-the original routes remain available, including
-Timer as its own destination. Planned modes stay under **More practice modes**.
-
-Original two-tone line icons identify the features in Home, navigation and
-the Practice/Method Library cards. They are drawn with Flet's native Canvas;
-their colors follow all five light palettes and dark mode. Standard action
-symbols such as Play, Save and Back keep their familiar meanings.
+Desktop navigation groups schemes and the dictionary under **Letters & words**.
+Use **Memo practice** to trace a scramble, open Progressive Memo or see the
+practice menu. **Solve timer** opens Blind Timer. The gear opens Settings.
+On smaller screens, open the navigation menu for the full list of tools.
 
 - **Letter Schemes:** use **Rename** beside the active scheme to edit its name
   in a dialog. Face cards, 2D cube entry order and buffer controls are unchanged.
@@ -204,10 +187,10 @@ symbols such as Play, Save and Back keep their familiar meanings.
 - **Scramble Memo:** the input identifies the active scheme and orientation.
   First-time users get a direct setup link. Empty diagnostics stay out of the
   way until there is a trace to inspect.
-- **Method Library:** compact screens use a **Workspace** selector so every
+- **3-style algorithms:** compact screens use a **Workspace** selector so every
   section is reachable. Cube help lives under View options rather than hovering
   over the cube; playback controls have clearer, consistent sizes.
-- **Settings:** language and navigation are under General. Appearance, account sync and backups have dedicated sections. Open the gear in Letter Pairs for rating options, or Method Library → Overview for algorithm playback.
+- **Settings:** language and navigation are under General. Appearance, account sync and backups have dedicated sections. Open the gear in Letter Pairs for rating options, or 3-style algorithms → Overview for algorithm playback.
 
 See [UI_CHANGES.md](UI_CHANGES.md) for the page-by-page UI review.
 
@@ -290,7 +273,7 @@ the release does not edit those messages or force external cache refreshes.
 
 ## 3-style corner and edge trainers
 
-In **Method Library**, choose **Open corner trainer** (UFR) or **Open edge trainer**
+In **3-style algorithms**, choose **Open corner trainer** (UFR) or **Open edge trainer**
 (UF). You can also enter from **Practice** or Home. In either trainer, the
 **Corners / Edges** switch changes pieces without ending the other session.
 
@@ -332,7 +315,7 @@ native installation has no JavaScript runtime. No additional dependency is neede
 
 ## BLDDB corner algorithms
 
-The Method Library's built-in corner choices now come exclusively from
+The 3-style algorithms's built-in corner choices now come exclusively from
 [BLDDB v2's manmade database](https://v2.blddb.net/corner?position=UFR-UBL-UBR&mode=manmade),
 with **UFR fixed as the buffer**. The **2026-11-09** snapshot covers all
 **378 cases**, **2,252 popularity groups** and **2,423 algorithm spellings**.
@@ -402,7 +385,7 @@ web command. Dependencies are pinned in `requirements.txt`.
 
 ## Scramble walkthrough
 
-Open **Method Library → Scramble walkthrough**, paste a scramble, and choose **Corners** or **Edges**. Switching tabs keeps the scramble and scheme. The cube starts in the scramble’s actual state. The right panel shows the memo and its paired algorithms, using your preferred library choices, including any buffer setup required by your scheme.
+Open **3-style algorithms → Scramble walkthrough**, paste a scramble, and choose **Corners** or **Edges**. Switching tabs keeps the scramble and scheme. The cube starts in the scramble’s actual state. The right panel shows the memo and its paired algorithms, using your preferred library choices, including any buffer setup required by your scheme.
 
 Select an **underlined letter** to change where you shoot into a cycle. Choose a piece and sticker, or **Reset to priority** to return to the suggestion. The walkthrough retraces immediately and takes the cube to the first affected pair. Choices are independent for corners and edges and apply to this scramble only.
 
@@ -459,7 +442,7 @@ Choose the analysis shortcut in the area that matches the scramble you want:
 | **Scramble Memo** / **3-style analysis** below the time | Last recorded solve |
 | The two icons beside a history entry | That entry's scramble |
 
-**3-style analysis** opens the existing Method Library **Scramble
+**3-style analysis** opens the existing 3-style algorithms **Scramble
 walkthrough** with Corners and Edges tabs. Edges-only sessions open Edges; full and corners-only sessions open Corners. The current/last-result actions disable when their target is
 unavailable or the timer is held/running. Saved history retains its analysis,
 copy and deletion actions.
@@ -541,7 +524,7 @@ migration for bracket assistance.
 
 ## Finding and editing 3-style cases
 
-Both target filters in the **Method Library → Case library** show your scheme
+Both target filters in the **3-style algorithms → Case library** show your scheme
 letter alongside the sticker ID (for example, **Æ · UBL**). An unassigned sticker
 keeps its ID. **Clear filters** removes the search and filters together without
 changing the case or the draft in the editor.
@@ -560,7 +543,7 @@ written commutator. **Reset view**, beside the display switches, restores the
 3D camera without changing the current move. A hidden algorithm also hides
 its move and notation lines.
 
-Every Method Library cube can show commutator notation beneath the move list.
+Every 3-style algorithms cube can show commutator notation beneath the move list.
 The current written move is underlined and highlighted in sync with the
 expanded moves. During an undo section, the
 highlight points to the written move being undone, while the move list shows

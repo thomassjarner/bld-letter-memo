@@ -588,7 +588,7 @@ class PracticePage(ThemeAwarePage, ft.Column):
         self.learned_only = self.learned_switch.value = config.filtered
         self.learned_switch.label = tr('Filtered cases') if config.filters is not None else tr('Learned cases only')
         self.learned_switch.tooltip = (tr('Use the case filters selected for this timer.') if config.filters is not None else
-                                       tr('Use only 3-style cases marked Learned in Method Library.'))
+                                       tr('Use only cases marked Learned in 3-style algorithms.'))
         title = mode_options()[config.mode][0]
         if config.filtered:
             from core.learned_scrambles import eligible_keys

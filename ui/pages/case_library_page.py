@@ -175,7 +175,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         return self._cases
 
     def _make_header(self):
-        self.title = ft.Text(tr('Method Library'), size=24, weight=ft.FontWeight.W_600,
+        self.title = ft.Text(tr('3-style algorithms'), size=24, weight=ft.FontWeight.W_600,
                              max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, color=ft.Colors.ON_SURFACE)
         self.header_top = ft.Container()
         self.section_buttons = {

@@ -113,9 +113,9 @@ def generate_learned(category, rng, scheme, records, *, allow_cycle_breaks=False
         if case_filters is not None:
             raise ValueError(message('No cases match these filters. Change your filters or use a regular scramble.'))
         raise ValueError({
-            'corners': message('Mark a corner case as Learned in Method Library first.'),
-            'edges': message('Mark an edge case as Learned in Method Library first.'),
-            'all': message('Mark a corner or edge case as Learned in Method Library first.'),
+            'corners': message('Mark a corner case as Learned in 3-style algorithms first.'),
+            'edges': message('Mark an edge case as Learned in 3-style algorithms first.'),
+            'all': message('Mark a corner or edge case as Learned in 3-style algorithms first.'),
         }[category])
     unverified = (message('Could not verify a scramble with these case filters and this scheme.') if case_filters is not None
                   else message('Could not verify a learned-only scramble for this scheme.'))

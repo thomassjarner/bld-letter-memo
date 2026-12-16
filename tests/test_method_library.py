@@ -23,7 +23,7 @@ def test_home_and_top_level_navigation_open_the_same_method_library_without_load
         view = page.root.controls[0].content
         assert view.mode == 'overview' and view.active and view._cases is None
         labels = set(text_values(view))
-        assert {'Method Library', 'Choose a workspace.', '3-style corner cases', 'Algorithm Playground'} <= labels
+        assert {'3-style algorithms', 'Choose a workspace.', '3-style corner cases', 'Algorithm Playground'} <= labels
         assert not {'Browse UFR cases', 'Jump to a subset', 'Learn the basics'} & labels
         practice = click_nav(page, 'Practice')
         assert 'Learn · Case Library' not in text_values(practice)

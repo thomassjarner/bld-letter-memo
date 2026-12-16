@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.70.0
+
+- Home now groups tools by task, with larger labels, illustrated shortcuts, and a worked example using two edge targets.
+- Return to your last activity from Home during the current visit. The desktop header groups related tools and gives the timer its own button.
+
 ## 2.69.0
 
 - Buttons gently grow on pointer hover and settle back on exit. The shade follows the current theme and reduced motion keeps buttons still.

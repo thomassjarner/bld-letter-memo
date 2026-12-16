@@ -38,7 +38,7 @@ HOME_INDEX, SCHEMES_INDEX, PAIRS_INDEX, SCRAMBLE_INDEX, METHOD_INDEX, PRACTICE_I
 
 
 async def main(page: ft.Page):
-    page.title = "BLD Letter Memo · 2.69.0"
+    page.title = "BLD Letter Memo · 2.70.0"
     page.theme = build_theme()
     page.dark_theme = build_theme(dark=True)
     page.padding = 0
@@ -158,17 +158,22 @@ async def main(page: ft.Page):
             ft.Icon(ft.Icons.VIEW_IN_AR_OUTLINED, size=28, color=ft.Colors.PRIMARY, key="brand_mark"),
             *([] if compact else [ft.Column([
                 ft.Text("BLD Letter Memo", size=16, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
-                ft.Text(tr("Blindfold training · v{0}", "2.69.0"), size=10, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Text(tr("Blindfold training · v{0}", "2.70.0"), size=10, color=ft.Colors.ON_SURFACE_VARIANT),
             ], spacing=1)]),
         ], spacing=9, tight=True)
 
+    def nav_label(index):
+        return {METHOD_INDEX: message("3-style algorithms"), TIMER_INDEX: message("Solve timer"),
+                SCRAMBLE_INDEX: message("Trace a scramble"), PRACTICE_INDEX: message("Practice menu")
+                }.get(index, DESTINATIONS[index][0])
+
     def nav_button(index, compact=False):
-        label, icon = DESTINATIONS[index]
+        label, icon = nav_label(index), DESTINATIONS[index][1]
         selected = index == current_index
         color = ft.Colors.ON_PRIMARY_CONTAINER if selected else ft.Colors.ON_SURFACE_VARIANT
         content = ft.Row([
             feature_icon(icon, size=18, selected=selected),
-            ft.Text(present(label), size=13, color=color, weight=ft.FontWeight.W_600,
+            ft.Text(present(label), size=13 if compact else 14, color=color, weight=ft.FontWeight.W_600,
                     max_lines=1, overflow=ft.TextOverflow.ELLIPSIS),
         ], spacing=8, tight=True)
         return ft.TextButton(
@@ -212,13 +217,34 @@ async def main(page: ft.Page):
         left=12, bottom=12,
     )
 
+    def nav_group(label, icon, indices):
+        selected = current_index in indices
+        color = ft.Colors.ON_PRIMARY_CONTAINER if selected else ft.Colors.ON_SURFACE_VARIANT
+        def choose(index):
+            if index == PRACTICE_INDEX and practice_page.mode != "menu":
+                practice_page.show_menu(update=False)
+            navigate_to(index)
+        items = [ft.PopupMenuItem(content=present(nav_label(index)), height=44,
+                                  on_click=lambda e, i=index: choose(i)) for index in indices]
+        if PRACTICE_INDEX in indices:
+            items.insert(1, ft.PopupMenuItem(content=tr("Practice memo"), height=44,
+                         on_click=lambda e: open_home_destination("Progressive Memo")))
+        return ft.PopupMenuButton(
+            content=ft.Container(ft.Row([
+                feature_icon(icon, size=18, selected=selected),
+                ft.Text(present(label), size=14, weight=ft.FontWeight.W_600, color=color),
+                ft.Icon(ft.Icons.KEYBOARD_ARROW_DOWN, size=17, color=color),
+            ], spacing=7, tight=True), bgcolor=ft.Colors.PRIMARY_CONTAINER if selected else None,
+            height=40, padding=ft.Padding.symmetric(horizontal=10), border_radius=8),
+            menu_position=ft.PopupMenuPosition.UNDER, border_radius=8, padding=0,
+            items=items, on_cancel=restore_training_focus)
+
     previous_viewport = previous_palette = None
 
     def rebuild_navigation(update=True):
         nonlocal previous_viewport, previous_palette
         page.bgcolor = build_theme(state.data.dark_mode, state.data.light_theme).color_scheme.surface_container_low
         width = page.width or 1200
-        narrow = width < 1320
         compact = width < 1100
         # A full page menu makes every destination reachable on small screens.
         style = state.data.navigation_style
@@ -228,30 +254,35 @@ async def main(page: ft.Page):
         sidebar_nav.visible = style == "compact_sidebar"
         popout_button.visible = style == "popout"
         popout_panel.visible = style == "popout" and popout_open
-        nav_row = ft.Row([nav_button(i) for i in range(len(DESTINATIONS))],
-                         spacing=2, scroll=ft.ScrollMode.AUTO, expand=not narrow)
+        nav_row = ft.Row([
+            nav_button(HOME_INDEX),
+            nav_group(message("Letters & words"), "pairs", (SCHEMES_INDEX, PAIRS_INDEX)),
+            nav_group(message("Memo practice"), "memo", (SCRAMBLE_INDEX, PRACTICE_INDEX)),
+            nav_button(METHOD_INDEX), nav_button(TIMER_INDEX),
+        ], spacing=6, scroll=ft.ScrollMode.AUTO, expand=True)
         page_menu = ft.PopupMenuButton(icon=ft.Icons.MENU, tooltip=tr('Open navigation'), icon_size=20,
             width=40, height=40, bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST, icon_color=ft.Colors.PRIMARY,
             menu_position=ft.PopupMenuPosition.UNDER, on_cancel=restore_training_focus, items=[
                 ft.PopupMenuItem(content=ft.Row([
                     feature_icon(icon, size=18),
-                    ft.Text(present(label), size=13, color=ft.Colors.ON_SURFACE, expand=True),
+                    ft.Text(present(nav_label(i)), size=14, color=ft.Colors.ON_SURFACE, expand=True),
                     ft.Icon(ft.Icons.CHECK, size=17, color=ft.Colors.PRIMARY, visible=i == current_index),
                 ], spacing=10, width=210), height=44,
                     on_click=lambda e, index=i: navigate_to(index), data=label)
                 for i, (label, icon) in enumerate(DESTINATIONS)])
         save_status[0].visible = width >= 580
-        tools = ft.Row([save_status[0], theme_button()], spacing=4, tight=True)
-        top_nav.height = 98 if narrow and not compact else 60
+        settings = icon_action(ft.Icon(ft.Icons.SETTINGS_OUTLINED, size=19, semantics_label=tr("Settings")), message("Settings"),
+                               lambda e: navigate_to(SETTINGS_INDEX), size=40,
+                               selected=current_index == SETTINGS_INDEX)
+        tools = ft.Row([save_status[0], settings, theme_button()], spacing=4, tight=True)
+        top_nav.height = 60
         top_nav.content = ft.Row([
             brand(compact=width < 700),
-            ft.Text(present(DESTINATIONS[current_index][0]), size=14, weight=ft.FontWeight.W_600,
+            ft.Text(present(nav_label(current_index)), size=14, weight=ft.FontWeight.W_600,
                     color=ft.Colors.ON_SURFACE, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS,
                     expand=True, key="current_destination"),
             page_menu, tools,
-        ], spacing=10) if compact else ft.Column([
-            ft.Row([brand(), tools], alignment=ft.MainAxisAlignment.SPACE_BETWEEN), nav_row,
-        ], spacing=2) if narrow else ft.Row([brand(), nav_row, tools], spacing=18)
+        ], spacing=6) if compact else ft.Row([brand(), nav_row, tools], spacing=18)
         sidebar_nav.content = ft.Column([
             ft.Row([brand(compact=True), ft.Text("BLD Letter Memo", size=13, weight=ft.FontWeight.W_600,
                     color=ft.Colors.ON_SURFACE, expand=True)], spacing=8, height=44),
@@ -331,6 +362,19 @@ async def main(page: ft.Page):
 
     def navigate_to(index, *, refresh=True):
         nonlocal current_index, popout_open
+        if index == HOME_INDEX and current_index not in (HOME_INDEX, SETTINGS_INDEX):
+            previous = current_index
+            label = nav_label(previous)
+            if previous == METHOD_INDEX:
+                label = method_page.section_buttons[method_page.mode].content
+                if method_page.mode == "trainer":
+                    label = message("Edge trainer") if method_page.kind == "edges" else message("Corner trainer")
+                elif method_page.mode == "overview":
+                    label = nav_label(previous)
+            elif previous == PRACTICE_INDEX and practice_page.mode == "progressive":
+                label = message("Progressive Memo")
+            home_page.remember(label, lambda e: navigate_to(previous))
+            home_page.resume.visible = previous != TIMER_INDEX
         current_index = index
         target = pages[index]
         if refresh and hasattr(target, "refresh"):

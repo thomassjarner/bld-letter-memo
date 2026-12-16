@@ -13,6 +13,10 @@ from test_navigation import click_nav, mount, no_client_mount, text_values, walk
 from ui import app
 
 
+def selected_label(menu, key):
+    return next(item.content.controls[1].value for item in menu.items if item.data == key)
+
+
 def page_menu(page):
     assert page.root.controls[1].visible
     return next(c for c in walk(page.root.controls[1]) if isinstance(c, ft.PopupMenuButton))
@@ -28,7 +32,7 @@ def test_compact_navigation_reaches_every_page_and_identifies_the_active_destina
         assert [item.data for item in menu.items] == [name for name,_ in app.DESTINATIONS]
         next(item for item in menu.items if item.data == label).on_click(None)
         current = next(c for c in walk(page.root.controls[1]) if getattr(c,'key',None) == 'current_destination')
-        assert current.value == label
+        assert current.value == selected_label(menu, label)
         selected = next(i for i in page_menu(page).items if i.data == label)
         assert selected.content.controls[-1].visible
     assert repo.data.to_dict() == before
@@ -48,7 +52,7 @@ def test_readable_sidebar_keeps_settings_outside_the_scrolling_destinations_and_
     before=deepcopy(repo.data.to_dict())
     page.root.controls[4].content.on_click(None)
     assert page.root.controls[3].visible
-    next(c for c in walk(page.root.controls[3]) if isinstance(c,ft.TextButton) and c.tooltip=='Timer').on_click(None)
+    next(c for c in walk(page.root.controls[3]) if isinstance(c,ft.TextButton) and c.tooltip=='Solve timer').on_click(None)
     assert page.root.controls[0].content.mode=='timer' and not page.root.controls[3].visible
     assert repo.data.to_dict()==before
 
