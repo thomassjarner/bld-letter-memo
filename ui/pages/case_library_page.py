@@ -22,7 +22,8 @@ from ui.components.scheme_picker import scheme_picker, sync_picker
 from ui.design import panel, section_title
 from ui.feature_icons import feature_icon
 from ui.routes import report_navigation
-from ui.theme_colors import ThemeAwarePage, apply_palette
+from ui.theme_colors import ThemeAwarePage, apply_palette, show_themed_dialog
+from ui.training_progress import case_progress, meter, study_case
 
 
 def field(**kwargs):
@@ -199,21 +200,21 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
 
     def _render_overview(self):
         # Leave both catalogs on disk until someone actually opens a case or trainer.
-        def group(kind, title, subtitle, total, browse, recall, icon):
-            records = [row for key, row in self.state.data.corner_case_library.items()
-                       if three_style.family_name(key) == kind]
-            learned = sum(row.status == 'learned' for row in records)
-            metadata = [ft.Text(tr('{0} / {1} learned', learned, total), size=12, color=ft.Colors.ON_SURFACE_VARIANT)]
-            favorites = sum(row.favorite for row in records)
-            if favorites:
-                metadata.append(ft.Text(tr('{0} favorites', favorites), size=12, color=ft.Colors.ON_SURFACE_VARIANT))
+        def group(kind, title, subtitle, browse, recall, icon):
+            counts = case_progress(self.state.data.corner_case_library, kind)
+            metadata = [ft.Text(tr('{0} / {1} learned', counts.done, counts.total), size=14,
+                                weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE)]
+            if counts.learning:
+                metadata.append(ft.Text(tr('{0} learning', counts.learning), size=13, color=ft.Colors.TERTIARY))
+            if counts.favorites:
+                metadata.append(ft.Text(tr('{0} favorites', counts.favorites), size=12, color=ft.Colors.ON_SURFACE_VARIANT))
             return panel(ft.Column([
                 ft.Row([feature_icon(icon, size=32), ft.Column([
                     ft.Text(present(title), size=19, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
                     ft.Text(present(subtitle), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                 ], spacing=2, tight=True, expand=True)], spacing=10),
                 ft.Row(metadata, wrap=True, spacing=12, run_spacing=2),
-                ft.Divider(height=1, color=ft.Colors.OUTLINE_VARIANT),
+                meter(counts),
                 ft.Row([
                     ft.TextButton(present(browse), icon=ft.Icons.GRID_VIEW,
                         style=ft.ButtonStyle(bgcolor=ft.Colors.PRIMARY_CONTAINER, color=ft.Colors.ON_PRIMARY_CONTAINER),
@@ -226,9 +227,9 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         self.overview_controls = [
             ft.Text(tr('Choose a workspace.'), size=18, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
             ft.ResponsiveRow([
-                group('corners', message('3-style corner cases'), message('UFR buffer · upper and lower layers'), 378,
+                group('corners', message('3-style corner cases'), message('UFR buffer · upper and lower layers'),
                       message('Open corner cases'), message('Open corner trainer'), 'cases'),
-                group('edges', message('3-style edge cases'), message('UF buffer · upper, middle and lower layers'), 440,
+                group('edges', message('3-style edge cases'), message('UF buffer · upper, middle and lower layers'),
                       message('Open edge cases'), message('Open edge trainer'), 'edge_cases'),
             ], spacing=12, run_spacing=10),
             ft.Text(tr('Explore and learn'), size=16, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
@@ -379,7 +380,8 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             self._setup_options()
         matches = self.filtered_cases()
         self.match_count = len(matches)
-        learned = sum(r.status == 'learned' for key, r in self.state.data.corner_case_library.items() if key in self.cases)
+        self.counts = case_progress(self.state.data.corner_case_library, self.kind)
+        learned = self.counts.done
         self.clear_filters.visible = bool(self._metric_browser() or self.search.value or self.favorites.value or any(
             f.value != 'all' for f in (self.subset, self.first_target, self.second_target, self.status_filter)))
         self.list_meta.tooltip = tr('{0} matching · {1} / {2} learned', len(matches), learned, len(self.cases))
@@ -411,6 +413,35 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             rows.append(row)
         self.case_list.controls = rows or [ft.Text(tr('No cases match these filters.'), color=ft.Colors.ON_SURFACE_VARIANT)]
         self.more_button.visible = len(matches) > self.limit
+
+    def _before_case_change(self, proceed):
+        self._sync_draft_badge()
+        page = self._page()
+        if not self.draft_actions.visible or page is None:
+            proceed()
+            return
+
+        def discard(e):
+            page.pop_dialog()
+            proceed()
+
+        dialog = ft.AlertDialog(title=ft.Text(tr('Discard unsaved edit?')),
+            content=ft.Text(tr('Opening another case will discard your algorithm draft.')),
+            actions=[ft.TextButton(tr('Cancel'), on_click=lambda e: page.pop_dialog()),
+                     ft.FilledButton(tr('Discard and continue'), on_click=discard)])
+        show_themed_dialog(page, dialog, self.state.data.dark_mode, self.state.data.light_theme)
+
+    def continue_study(self, kind, show):
+        def open_case():
+            self._set_mode('library', kind, case_id=study_case(self.state.data.corner_case_library, kind))
+            show()
+        self._before_case_change(open_case)
+
+    def _go_inverse(self, e):
+        case = self.cases[self.selected_case]
+        inverse = three_style.family(self.kind).case_id(case.second, case.first)
+        # Keep the user's browsing filters even when the reverse isn't in the list.
+        self._before_case_change(lambda: self.select_case(inverse))
 
     def select_case(self, key, *, edit=False, algorithm_id=None):
         self.viewer.stop(update=False)
@@ -550,7 +581,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             for status in (message('new'), message('learning'), message('learned'))
         }
         self.learning_status = ft.Column([
-            ft.Text(tr('Learning status'), size=11, color=ft.Colors.ON_SURFACE_VARIANT),
+            ft.Text(tr('Learning status'), size=14, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
             ft.Row(list(self.status_choices.values()), spacing=8, run_spacing=0, wrap=True),
         ], spacing=0, tight=True)
         missing = '?' in case_letters(case, self.scheme)
@@ -567,7 +598,32 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             (message('Return to edge trainer') if self.kind == 'edges' else message('Return to corner trainer')) if self._trainer_return else message('Return to scramble walkthrough'),
             lambda e: self._set_mode('trainer' if self._trainer_return else 'walkthrough'))
         back.visible = self._walkthrough_return or self._trainer_return
-        self.case_toolbar = ft.Row([
+        status_icons = {'new': ft.Icons.RADIO_BUTTON_UNCHECKED, 'learning': ft.Icons.TIMELAPSE,
+                        'learned': ft.Icons.CHECK_CIRCLE}
+        status_color = ft.Colors.TERTIARY if record.status == 'learning' else ft.Colors.PRIMARY
+        self.status_label = ft.Text(tr(record.status.title()), size=13, color=status_color,
+                                    weight=ft.FontWeight.W_600)
+        self.status_menu = ft.PopupMenuButton(
+            content=ft.Container(ft.Row([ft.Icon(status_icons[record.status], size=18, color=status_color),
+                self.status_label, ft.Icon(ft.Icons.KEYBOARD_ARROW_DOWN, size=16, color=status_color)],
+                spacing=4, tight=True), height=36, padding=ft.Padding.symmetric(horizontal=5)),
+            tooltip=tr('Learning status'), padding=0, border_radius=8, menu_position=ft.PopupMenuPosition.UNDER,
+            items=[ft.PopupMenuItem(content=tr(status.title()), icon=icon, height=44,
+                       on_click=lambda e, key=case.id, s=status: self._set_record(key, status=s))
+                   for status, icon in status_icons.items()])
+        self.inverse_button = ft.TextButton(tr('Go to inverse case'), icon=ft.Icons.SWAP_HORIZ,
+            height=36, key='case_inverse', tooltip=tr('Open {0} → {1}', case.second, case.first),
+            style=ft.ButtonStyle(bgcolor=ft.Colors.PRIMARY_CONTAINER, color=ft.Colors.ON_PRIMARY_CONTAINER,
+                                 padding=ft.Padding.symmetric(horizontal=9), text_style=ft.TextStyle(size=13)),
+            on_click=self._go_inverse)
+        counts = self.counts
+        self.learned_text = ft.Text(tr('{0} / {1} learned', counts.done, counts.total),
+                                    size=12, color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_600)
+        self.case_progress = ft.Column([self.learned_text, meter(counts)], spacing=4, tight=True,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+            tooltip=tr('{0} / {1} learned · {2} learning', counts.done, counts.total, counts.learning))
+        self.case_toolbar = ft.Column(spacing=2)
+        self.case_heading = ft.Row([
             back,
             ft.Column([
                 ft.Text(present(self._label(case)), size=20, weight=ft.FontWeight.W_600, max_lines=1,
@@ -576,6 +632,7 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
                         max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, color=ft.Colors.ON_SURFACE_VARIANT),
             ], spacing=0, expand=True,
                 tooltip=present(message('Unassigned target letters use sticker IDs.') if missing else None)),
+            self.status_menu,
             small_icon(ft.Icons.STAR if record.favorite else ft.Icons.STAR_BORDER, message('Favorite case'),
                 lambda e, key=case.id: self._set_record(key, favorite=not self.record(key).favorite)),
             small_icon(ft.Icons.SHUFFLE, message('Random matching case'), self._random_case),
@@ -620,8 +677,6 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
             ft.Text(present(QUALITY_NOTICE), size=11, color=ft.Colors.ON_SURFACE_VARIANT),
             self.error, self.notice,
         ]
-        self.detail_controls = [self.case_toolbar, self.viewer,
-            ft.Column(self.tool_controls, spacing=8, tight=True), self.case_details]
         self.error.visible, self.notice.visible = bool(self.error.value), bool(self.notice.value)
         self._layout()
 
@@ -1178,6 +1233,27 @@ class CaseLibraryPage(ThemeAwarePage, ft.Column):
         sidebar_width, gap, padding = 244, 10, 10
         detail_width = width - sidebar_width - gap if wide else width
         inner_width = detail_width - padding * 2
+        compact = inner_width < 716
+        self.status_label.visible = inner_width >= (380 if self.case_heading.controls[0].visible else 338)
+        self.case_progress.width = 166 if not compact else None
+        self.case_progress.expand = compact
+        self.learned_text.value = (tr('{0}/{1}', self.counts.done, self.counts.total) if inner_width < 296
+                                   else tr('{0} / {1} learned', self.counts.done, self.counts.total))
+        actions = ft.Row([self.case_progress, self.inverse_button], spacing=10, height=36, tight=not compact)
+        self.case_toolbar.controls = [self.case_heading]
+        self.case_toolbar.height = 42
+        self.detail_controls = [self.case_toolbar, self.viewer,
+                                ft.Column(self.tool_controls, spacing=8, tight=True), self.case_details]
+        if not compact:
+            self.case_heading.expand = True
+            self.case_toolbar.controls = [ft.Row([self.case_heading, actions], height=42, spacing=12)]
+        else:
+            self.case_heading.expand = False
+            if available >= 300:
+                self.case_toolbar.controls.append(actions)
+                self.case_toolbar.height = 80
+            else:
+                self.detail_controls.insert(2, actions)
         self.case_list.height = max(72, available - 336 - (236 if self.filter_more.expanded else 0)) if wide else 180
         sidebar_content = ft.Column([self.search, self.subset, self.first_target, self.second_target,
             self.filter_more, self.list_summary, self.case_list, self.more_button], spacing=6, tight=True)

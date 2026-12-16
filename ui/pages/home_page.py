@@ -2,6 +2,8 @@
 import flet as ft
 
 from core.messages import message
+from core.pairs import get_active_pairs
+from ui.training_progress import case_progress, meter, word_progress
 from core.tracer import ScrambleTracer
 from data.models import CategoryScheme, LetterScheme
 from ui.home_art import cube_diagram, home_icon, sample_art
@@ -42,10 +44,11 @@ class HomePage(ThemeAwarePage, ft.Column):
         available = min(1200, width)
         slim = available < 600
         self.body.width = available
+        self._layout_progress(available)
         self.hero_title.size = 29 if slim else 34 if available < 1060 else 40
         self.hero.padding = 18 if slim else 32
-        self.art.visible = available >= 900
-        self.small_cube.visible = 342 <= available < 900
+        self.art.visible = available >= (1150 if len(self.progress_links) == 3 else 900)
+        self.small_cube.visible = available >= 342 and not self.art.visible
         self.hero_actions.controls[0].style.padding = ft.Padding.symmetric(horizontal=12 if slim else 19)
         self.hero_actions.controls[1].style.padding = ft.Padding.symmetric(horizontal=10 if slim else 15)
         self.hero_actions.spacing = 8 if slim else 12
@@ -59,6 +62,57 @@ class HomePage(ThemeAwarePage, ft.Column):
         for key, button in self.launch_buttons.items():
             if key != "timer":
                 button.height = 116 if available < 340 else 98 if slim or (wide and available < 1140) else 88
+
+    def _layout_progress(self, available):
+        cards = list(self.progress_links.values())
+        stacked = available < 555 or (len(cards) == 3 and available < 770)
+        for card in cards:
+            card.expand = not stacked
+        self.progress.content = (ft.Column(cards, spacing=7, tight=True,
+                                            horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
+                                 if stacked else ft.Row(cards, spacing=10))
+        self.progress.visible = bool(cards)
+
+    def refresh(self, update=True):
+        self.progress_links = {}
+        if self.data is None:
+            return
+        data = self.data.data
+        words = word_progress(data.global_words, get_active_pairs(data.schemes)) if data.global_words else None
+        if words and words.done:
+            action = tr('Show missing words') if words.done < words.total else tr('Open dictionary')
+            self._progress_link('words', tr('Letter pairs'), words,
+                                tr('{0} / {1} with words', words.done, words.total), action)
+        for kind, title in [('corners', tr('Corner cases')), ('edges', tr('Edge cases'))]:
+            counts = case_progress(data.corner_case_library, kind)
+            if counts.done or counts.learning:
+                label = (tr('{0} / {1} learned · {2} learning', counts.done, counts.total, counts.learning)
+                         if counts.learning else tr('{0} / {1} learned', counts.done, counts.total))
+                action = (tr('Review a case in progress') if counts.learning else
+                          tr('Open a new case') if counts.done < counts.total else tr('Review cases'))
+                self._progress_link(kind, title, counts, label, action)
+        active = bool(self.progress_links)
+        self.intro.visible = not active
+        self.hero_title.value = tr('Continue training') if active else tr('What do you want to practice?')
+        if self.body.width:
+            self.set_viewport(self.width, self.height)
+        if update:
+            self.update()
+
+    def _progress_link(self, kind, title, counts, summary, action):
+        self.progress_links[kind] = ft.TextButton(
+            ft.Column([
+                ft.Row([ft.Text(title, size=16, weight=ft.FontWeight.W_600, expand=True,
+                                color=ft.Colors.ON_SURFACE),
+                        ft.Icon(ft.Icons.CHECK_CIRCLE_OUTLINE if counts.done == counts.total
+                                else ft.Icons.ARROW_FORWARD, size=18, color=ft.Colors.PRIMARY)], spacing=4),
+                ft.Text(summary, size=13, weight=ft.FontWeight.W_400, color=ft.Colors.ON_SURFACE_VARIANT),
+                meter(counts),
+            ], spacing=6, tight=True, horizontal_alignment=ft.CrossAxisAlignment.STRETCH),
+            key='home_progress_' + kind, tooltip=action, on_click=lambda e: self.navigate('progress_' + kind),
+            style=ft.ButtonStyle(bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
+                                 shape=ft.RoundedRectangleBorder(radius=12),
+                                 padding=ft.Padding.symmetric(horizontal=14, vertical=18)))
 
     def remember(self, label, reopen):
         self.resume.content = tr("Back to {0}", label)
@@ -118,10 +172,14 @@ def build_home(navigate, data=None):
     home.art = sample_art()
     home.small_cube = cube_diagram(67)
     home.hero_title.expand = True
+    home.navigate = navigate
+    home.progress_links = {}
+    home.progress = ft.Container(visible=False)
+    home.intro = ft.Text(tr("New to blindfold solving? Try a sample to see how a scramble becomes a word."),
+                         size=16, color=ft.Colors.ON_PRIMARY_CONTAINER)
     home.hero = ft.Container(ft.Row([
         ft.Column([ft.Row([home.hero_title, home.small_cube], spacing=8),
-                   ft.Text(tr("New to blindfold solving? Try a sample to see how a scramble becomes a word."),
-                           size=16, color=ft.Colors.ON_PRIMARY_CONTAINER),
+                   home.intro, home.progress,
                    ft.Container(home.hero_actions, padding=ft.Padding.only(top=9))],
                   spacing=12, tight=True, expand=True),
         home.art,
@@ -166,5 +224,6 @@ def build_home(navigate, data=None):
         ], spacing=8),
     ], tight=True, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
     home.controls = [ft.Container(home.body, padding=ft.Padding.symmetric(vertical=12))]
+    home.refresh(update=False)
     home.set_viewport(1200, 800)
     return home

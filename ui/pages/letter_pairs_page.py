@@ -6,6 +6,7 @@ from ui.components.scheme_picker import scheme_picker, sync_picker
 from ui.theme_colors import ThemeAwarePage, show_themed_dialog
 
 from core.pairs import get_active_pairs
+from ui.training_progress import word_progress
 from ui.design import panel
 
 
@@ -71,9 +72,12 @@ class LetterPairsPage(ThemeAwarePage, ft.Column):
         self.grade_sort = ft.Dropdown(
             width=164, height=42, dense=True, value="default", label=tr('Sort by rating'), options=[], on_select=self._on_search_change
         , color=ft.Colors.ON_SURFACE, label_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT), hint_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT))
-        self.progress_text = ft.Text(size=11, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, expand=True, weight=ft.FontWeight.BOLD, color=ft.Colors.ON_SURFACE)
+        self.progress_text = ft.Text(size=13, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, weight=ft.FontWeight.BOLD, color=ft.Colors.ON_SURFACE)
         self.duplicate_warning = ft.Text(size=11, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, color=ft.Colors.TERTIARY)
-        self.progress_bar = ft.ProgressBar(width=100, value=0)
+        self.progress_bar = ft.ProgressBar(expand=True, height=7, border_radius=4, value=0,
+                                           color=ft.Colors.PRIMARY, bgcolor=ft.Colors.OUTLINE_VARIANT)
+        self.missing_button = ft.TextButton(tr('Missing words'), height=30, on_click=self._toggle_missing,
+            style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=6), text_style=ft.TextStyle(size=13)))
         self.count_text = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.filter_average_text = ft.Text(size=11, expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, weight=ft.FontWeight.BOLD, color=ft.Colors.ON_SURFACE)
         self.overall_average_text = ft.Text(size=11, expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, color=ft.Colors.ON_SURFACE_VARIANT)
@@ -94,7 +98,7 @@ class LetterPairsPage(ThemeAwarePage, ft.Column):
             ft.Text(tr('Search in'), size=11, color=ft.Colors.ON_SURFACE_VARIANT),
             self.search_pairs, self.search_words,
         ], spacing=4, width=240, height=32)
-        self.progress_line = ft.Row([self.progress_text, self.progress_bar], spacing=12, height=22)
+        self.progress_line = ft.Row([self.progress_text, self.progress_bar, self.missing_button], spacing=8, height=30)
         self.summary_line = ft.Row([
             self.filter_average_text, self.overall_average_text,
             ft.Icon(ft.Icons.INFO_OUTLINE, size=16, color=ft.Colors.ON_SURFACE_VARIANT,
@@ -154,6 +158,9 @@ class LetterPairsPage(ThemeAwarePage, ft.Column):
         self.search_field.expand = True
         self.search_modes.expand = False
         self.progress_line.expand = True
+        self.progress_text.size = 12 if width < 500 else 14
+        if hasattr(self, '_counts'):
+            self._show_progress()
         for control in (self.scheme_filter, self.status_filter, self.grade_sort):
             control.expand = False
         if width >= 800:
@@ -179,9 +186,12 @@ class LetterPairsPage(ThemeAwarePage, ft.Column):
                 self.search_modes,
             ]
             filter_height = 100
+            if 390 <= height < 480:
+                self.filters_area.controls.append(self.progress_line)
+                filter_height = 136
             if height >= 480:
                 self.filters_area.controls += [self.progress_line, self.summary_line]
-                filter_height = 168
+                filter_height = 176
         self.duplicate_warning.visible = bool(self.duplicate_warning.value)
         if self.duplicate_warning.visible:
             self.filters_area.controls.append(self.duplicate_warning)
@@ -470,18 +480,46 @@ class LetterPairsPage(ThemeAwarePage, ft.Column):
             rows = rated + unrated
         return rows, active_pairs
 
+    def open_word_progress(self):
+        self.selected_view = "dictionary"
+        self.tabbar.selected_index = 0
+        self.scheme_filter.value = '__all__'
+        counts = word_progress(self.state.data.global_words, get_active_pairs(self.state.data.schemes))
+        self._show_missing(counts.done < counts.total)
+
+    def _show_missing(self, missing):
+        self.status_filter.value = 'missing' if missing else 'all'
+        self.search_field.value = ''
+        self.grade_sort.value = 'default'
+        self.current_group = None
+
+    def _toggle_missing(self, e):
+        self._show_missing(self.status_filter.value != 'missing')
+        self.refresh()
+
+    def _show_progress(self):
+        counts = self._counts
+        remaining = counts.total - counts.done
+        missing = self.status_filter.value == 'missing'
+        self.missing_button.visible = missing or remaining > 0
+        self.missing_button.content = tr('All pairs') if missing else tr('Missing words')
+        self.progress_bar.value = counts.fraction
+        if not counts.total:
+            self.progress_text.value = tr('No active pairs')
+        elif not remaining:
+            self.progress_text.value = tr('{0}/{1} complete', counts.done, counts.total)
+        elif self._viewport[0] < 500:
+            self.progress_text.value = tr('{0}/{1} · {2} left', counts.done, counts.total, remaining)
+        else:
+            self.progress_text.value = tr('{0}/{1} complete · {2}% · {3} left',
+                                          counts.done, counts.total, 100 * counts.done // counts.total, remaining)
+
     def _refresh_dictionary(self):
         rows, active_pairs = self._base_rows()
         query = (self.search_field.value or "").strip()
 
-        active_total = len(active_pairs)
-        completed = sum(1 for pair in active_pairs if self.state.get_word(pair).strip())
-        remaining = active_total - completed
-        percent = int(round((completed / active_total) * 100)) if active_total else 0
-        self.progress_text.value = (
-            tr('{0}/{1} complete · {2}% · {3} left', completed, active_total, percent, remaining)
-        )
-        self.progress_bar.value = completed / active_total if active_total else 0
+        self._counts = word_progress(self.state.data.global_words, active_pairs)
+        self._show_progress()
         self._update_duplicate_warning()
 
         grouped_disabled = (
@@ -544,6 +582,13 @@ class LetterPairsPage(ThemeAwarePage, ft.Column):
             for cell in cells:
                 cell.expand = False
             visual_rows = cells
+        if not visual_rows and self.status_filter.value == 'missing' and self._counts.total and self._counts.fraction == 1:
+            self.group_label.value = tr('All words added')
+            self.count_text.value = ''
+            visual_rows = [ft.Container(ft.Row([
+                ft.Icon(ft.Icons.CHECK_CIRCLE_OUTLINE, color=ft.Colors.PRIMARY),
+                ft.Text(tr('Every active pair has a word.'), expand=True, color=ft.Colors.ON_SURFACE),
+            ]), padding=12, bgcolor=ft.Colors.PRIMARY_CONTAINER, border_radius=10)]
         self.rows_view.controls = visual_rows or [
             ft.Container(ft.Text(tr('No matching letter pairs.'), color=ft.Colors.ON_SURFACE_VARIANT), padding=16)
         ]
@@ -684,7 +729,7 @@ class LetterPairsPage(ThemeAwarePage, ft.Column):
             expand=True,
             on_change=lambda e, p=pair: self._word_changed(p, e.control.value),
             on_blur=lambda e, p=pair: self._word_committed(p, e.control.value),
-            on_submit=lambda e, p=pair: self._word_submitted(p, e.control.value),
+            data=pair, key='word_' + pair, on_submit=self._word_submitted,
         color=ft.Colors.ON_SURFACE, label_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT), hint_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT))
         self._word_fields.append(field)
 
@@ -979,30 +1024,21 @@ class LetterPairsPage(ThemeAwarePage, ft.Column):
         self.state.set_word(pair, value)
         self.refresh()
 
-    def _word_submitted(self, pair: str, value: str):
-        # Enter commits the word, refreshes the row/rating UI, then advances to
-        # the next word field when possible.
-        self.state.set_word(pair, value)
+    async def _word_submitted(self, e):
+        pair = e.control.data
+        self.state.set_word(pair, e.control.value)
         self.refresh()
-        # The refresh rebuilds the field list, so move focus using the current
-        # pair's rebuilt position rather than the old TextField control.
-        try:
-            rows, _ = self._base_rows()
-            pair_order = [p for p, *_ in rows]
-            idx = pair_order.index(pair)
-            if idx + 1 < len(pair_order):
-                next_pair = pair_order[idx + 1]
-                # Only focus if the next pair is currently rendered on this page.
-                rendered = [f for f in self._word_fields]
-                # In normal A/B/C pages, rendered order matches current page rows.
-                if rendered:
-                    page_pairs = [p for p, *_ in rows if (
-                        (self.current_group is None) or p.upper().startswith(self.current_group)
-                    )]
-                    if next_pair in page_pairs:
-                        rendered[page_pairs.index(next_pair)].focus()
-        except Exception:
-            pass
+        # A completed word disappears from Missing words. Advance to the
+        # next gap, including the first field of a newly displayed group.
+        visible = [field.data for field in self._word_fields]
+        if pair in visible:
+            index = visible.index(pair) + 1
+        elif self.status_filter.value == 'missing':
+            index = next((i for i, key in enumerate(visible) if key > pair), 0)
+        else:
+            return
+        if index < len(visible):
+            await self._word_fields[index].focus()
 
     def _word_changed(self, pair: str, value: str):
         self.state.set_word(pair, value)
@@ -1028,14 +1064,8 @@ class LetterPairsPage(ThemeAwarePage, ft.Column):
         else:
             page_rows = rows
 
-        active_total = len(active_pairs)
-        completed = sum(1 for pair in active_pairs if self.state.get_word(pair).strip())
-        remaining = active_total - completed
-        percent = int(round((completed / active_total) * 100)) if active_total else 0
-        self.progress_text.value = (
-            tr('{0}/{1} complete · {2}% · {3} left', completed, active_total, percent, remaining)
-        )
-        self.progress_bar.value = completed / active_total if active_total else 0
+        self._counts = word_progress(self.state.data.global_words, active_pairs)
+        self._show_progress()
 
         avg, n = self._average_for_rows(page_rows)
         overall_rows = [
@@ -1069,15 +1099,6 @@ class LetterPairsPage(ThemeAwarePage, ft.Column):
             )
         else:
             self.duplicate_warning.value = ""
-
-    def _focus_next(self, e):
-        try:
-            idx = self._word_fields.index(e.control)
-        except ValueError:
-            return
-        if idx + 1 < len(self._word_fields):
-            self._word_fields[idx + 1].focus()
-            self.update()
 
     def _previous_group(self, e):
         if not self.available_groups or self.current_group not in self.available_groups:

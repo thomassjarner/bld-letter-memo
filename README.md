@@ -3,7 +3,17 @@
 A compact training workspace for blindfolded 3×3 Rubik’s Cube solving.
 Build a letter scheme and pair dictionary, train memo, time solves, trace
 scrambles and study algorithms. Built with Python and Flet; runs in a browser
-or as a desktop app. Current version: **2.70.0**.
+or as a desktop app. Current version: **2.71.0**.
+
+Home shows **Continue training** when you add a word to an active pair or mark
+a 3-style case **Learning** or **Learned**. Letter pairs counts each active pair
+once across all schemes. Select that count to fill missing words. Corner and edge
+counts open a case marked Learning first, then a new case if none are in progress.
+
+In the 3-style case library, use the status menu beside the case name to update
+your progress. **Go to inverse case** swaps the two sticker targets and keeps the
+same buffer. Each direction has its own preferred algorithm, notes and status.
+Your case list keeps its filters, even if the inverse falls outside the list.
 
 Copy the address bar to share the screen you're on. For example, `#/timer/stats`
 opens Blind Timer statistics, and `#/methods/edges/cases/UB/UL` opens the UF → UB → UL

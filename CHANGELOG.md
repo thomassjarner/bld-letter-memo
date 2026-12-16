@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.71.0
+
+- Show clickable progress on Home only for active word lists and case families with learning activity.
+- Jump to missing words, follow the live word count and use Enter to advance.
+- Change learning status beside the case name and see corner and edge progress separately.
+- Open the inverse case in one click and confirm before leaving an unsaved algorithm draft.
+
 ## 2.70.0
 
 - Home now groups tools by task, with larger labels, illustrated shortcuts, and a worked example using two edge targets.

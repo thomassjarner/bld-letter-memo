@@ -38,7 +38,7 @@ HOME_INDEX, SCHEMES_INDEX, PAIRS_INDEX, SCRAMBLE_INDEX, METHOD_INDEX, PRACTICE_I
 
 
 async def main(page: ft.Page):
-    page.title = "BLD Letter Memo · 2.70.0"
+    page.title = "BLD Letter Memo · 2.71.0"
     page.theme = build_theme()
     page.dark_theme = build_theme(dark=True)
     page.padding = 0
@@ -98,7 +98,12 @@ async def main(page: ft.Page):
     practice_page.show_menu(update=False)
 
     def open_home_destination(name):
-        if name == "Method Library":
+        if name == "progress_words":
+            pairs_page.open_word_progress()
+            navigate_to(PAIRS_INDEX)
+        elif name in ("progress_corners", "progress_edges"):
+            method_page.continue_study(name.split("_")[1], lambda: navigate_to(METHOD_INDEX, refresh=False))
+        elif name == "Method Library":
             method_page._set_mode("overview")
             navigate_to(METHOD_INDEX)
         elif name == "Scramble walkthrough":
@@ -158,7 +163,7 @@ async def main(page: ft.Page):
             ft.Icon(ft.Icons.VIEW_IN_AR_OUTLINED, size=28, color=ft.Colors.PRIMARY, key="brand_mark"),
             *([] if compact else [ft.Column([
                 ft.Text("BLD Letter Memo", size=16, weight=ft.FontWeight.W_600, color=ft.Colors.ON_SURFACE),
-                ft.Text(tr("Blindfold training · v{0}", "2.70.0"), size=10, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Text(tr("Blindfold training · v{0}", "2.71.0"), size=10, color=ft.Colors.ON_SURFACE_VARIANT),
             ], spacing=1)]),
         ], spacing=9, tight=True)
 
@@ -439,6 +444,7 @@ async def main(page: ft.Page):
             settings_page.account.cloud = cloud
             cloud.changed = lambda: settings_page.account.render(update=current_index==SETTINGS_INDEX)
             def refresh_workspace():
+                home_page.refresh(update=False)
                 settings_page.dark_mode_switch.value = state.data.dark_mode
                 settings_page.navigation_style_dropdown.value = state.data.navigation_style
                 settings_page.refresh_appearance()
